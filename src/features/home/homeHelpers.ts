@@ -3,7 +3,7 @@ import {
   addDaysToDayKey,
   parseDayKeyToUtcMs,
 } from '@/domain/progress/streaks';
-import type { BreathingSessionRecord } from '@/storage/models';
+import type { BreathingSessionRecord, MoodFeel } from '@/storage/models';
 
 const MONTH_SHORT = [
   'Jan',
@@ -53,6 +53,46 @@ export function formatRhythmSummary(technique: BreathingTechnique): string {
 export interface RecommendedPracticePick {
   technique: BreathingTechnique;
   reason: string;
+}
+
+const MOOD_TECHNIQUE_SLUGS: Record<
+  MoodFeel,
+  { slug: string; reason: string }
+> = {
+  Calm: {
+    slug: 'gentle-paced-breathing',
+    reason: 'Recommended for Calm',
+  },
+  Stressed: {
+    slug: 'four-seven-eight',
+    reason: 'Recommended for Stressed',
+  },
+  Tired: {
+    slug: 'gentle-paced-breathing',
+    reason: 'Recommended for Tired',
+  },
+  Focused: {
+    slug: 'box-breathing',
+    reason: 'Recommended for Focused',
+  },
+  Anxious: {
+    slug: 'extended-exhale',
+    reason: 'Recommended for Anxious',
+  },
+};
+
+export function pickTechniqueForMood(
+  techniques: readonly BreathingTechnique[],
+  mood: MoodFeel
+): RecommendedPracticePick | null {
+  if (techniques.length === 0) return null;
+  const mapping = MOOD_TECHNIQUE_SLUGS[mood];
+  const matched = techniques.find((t) => t.slug === mapping.slug);
+  if (matched) {
+    return { technique: matched, reason: mapping.reason };
+  }
+  const fallback = techniques.find((t) => t.isFeatured) ?? techniques[0];
+  return { technique: fallback, reason: mapping.reason };
 }
 
 export function pickRecommendedTechnique(

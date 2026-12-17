@@ -61,6 +61,75 @@ describe('GuidedSessionView', () => {
     expect(onBegin).toHaveBeenCalledTimes(1);
   });
 
+  it('allows toggling haptics, sound cues, and customizing duration before beginning', async () => {
+    const onToggleHaptics = jest.fn();
+    const onToggleSound = jest.fn();
+    const onChangeMinutes = jest.fn();
+
+    const { getByLabelText, getByRole } = await render(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={null}
+        hapticsEnabled={true}
+        soundEnabled={false}
+        onBegin={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+        onToggleHaptics={onToggleHaptics}
+        onToggleSound={onToggleSound}
+        onChangeMinutes={onChangeMinutes}
+      />
+    );
+
+    await fireEvent(getByLabelText('Toggle sound cues'), 'valueChange', true);
+    expect(onToggleSound).toHaveBeenCalledWith(true);
+
+    await fireEvent(getByLabelText('Toggle haptic cues'), 'valueChange', false);
+    expect(onToggleHaptics).toHaveBeenCalledWith(false);
+
+    await fireEvent.press(getByRole('button', { name: 'Increase duration' }));
+    expect(onChangeMinutes).toHaveBeenCalledWith(4);
+
+    await fireEvent.press(getByRole('button', { name: 'Decrease duration' }));
+    expect(onChangeMinutes).toHaveBeenCalledWith(2);
+
+    await fireEvent.press(getByRole('button', { name: '5 minute duration' }));
+    expect(onChangeMinutes).toHaveBeenCalledWith(5);
+  });
+
+  it('renders the 3s get-ready countdown and supports cancelling', async () => {
+    const onCancelCountdown = jest.fn();
+    const { getByText, getByRole } = await render(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={null}
+        hapticsEnabled={true}
+        countdownSeconds={3}
+        onBegin={jest.fn()}
+        onCancelCountdown={onCancelCountdown}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByText('GET READY')).toBeTruthy();
+    expect(getByText('3')).toBeTruthy();
+    expect(getByText('Settle into a comfortable position…')).toBeTruthy();
+
+    await fireEvent.press(
+      getByRole('button', { name: 'Cancel countdown' })
+    );
+    expect(onCancelCountdown).toHaveBeenCalledTimes(1);
+  });
+
   it('shows Skip hold only when current phase is skippable', async () => {
     const onSkipHold = jest.fn();
     const { queryByRole, rerender } = await render(
@@ -207,6 +276,55 @@ describe('GuidedSessionView', () => {
 
     expect(getByText('Reduced motion active')).toBeTruthy();
     expect(queryByTestId('triangle-orbit-dot')).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('allows muting and unmuting sound during an active session', async () => {
+    const spy = jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(false);
+    const onToggleSound = jest.fn();
+    const { getByRole, getByText, rerender } = await render(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={makeSnapshot({ status: 'running' })}
+        hapticsEnabled={true}
+        soundEnabled={true}
+        onBegin={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+        onToggleSound={onToggleSound}
+      />
+    );
+
+    expect(getByText('Sound on')).toBeTruthy();
+    await fireEvent.press(getByRole('button', { name: 'Mute sound' }));
+    expect(onToggleSound).toHaveBeenCalledWith(false);
+
+    await rerender(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={makeSnapshot({ status: 'running' })}
+        hapticsEnabled={true}
+        soundEnabled={false}
+        onBegin={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+        onToggleSound={onToggleSound}
+      />
+    );
+
+    expect(getByText('Muted')).toBeTruthy();
+    await fireEvent.press(getByRole('button', { name: 'Unmute sound' }));
+    expect(onToggleSound).toHaveBeenCalledWith(true);
     spy.mockRestore();
   });
 });

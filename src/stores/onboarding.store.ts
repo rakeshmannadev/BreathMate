@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import {
   CURRENT_SAFETY_NOTICE_VERSION,
+  type OnboardingCompletionInput,
   type OnboardingState,
   createDefaultOnboardingState,
   storageRepositories,
@@ -12,7 +13,9 @@ export interface OnboardingStoreState {
   hydrated: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
-  completeOnboarding: (safetyNoticeVersion?: string) => Promise<boolean>;
+  completeOnboarding: (
+    optionsOrVersion?: string | OnboardingCompletionInput
+  ) => Promise<boolean>;
   resetInMemory: () => void;
 }
 
@@ -31,10 +34,10 @@ export const useOnboardingStore = create<OnboardingStoreState>((set) => ({
   },
 
   completeOnboarding: async (
-    safetyNoticeVersion = CURRENT_SAFETY_NOTICE_VERSION
+    optionsOrVersion = CURRENT_SAFETY_NOTICE_VERSION
   ) => {
     const result =
-      await storageRepositories.onboarding.markCompleted(safetyNoticeVersion);
+      await storageRepositories.onboarding.markCompleted(optionsOrVersion);
     if (!result.ok) {
       set({ error: result.error ?? 'Failed to save onboarding state' });
       return false;

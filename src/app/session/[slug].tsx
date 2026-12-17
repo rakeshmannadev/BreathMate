@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,7 +8,10 @@ import { ScreenContainer } from '@/components/common/ScreenContainer';
 import { EmptyStateView } from '@/components/common/StateViews';
 import { GuidedSessionView } from '@/features/guided-session/GuidedSessionView';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { useSessionCues } from '@/hooks/use-session-cues';
+import {
+  useSessionCues,
+  useSessionLifecycleSounds,
+} from '@/hooks/use-session-cues';
 import { techniqueCatalogService } from '@/services/techniqueCatalog.service';
 import { usePreferencesStore } from '@/stores/preferences.store';
 import { useSessionStore } from '@/stores/session.store';
@@ -42,6 +45,12 @@ export default function GuidedSessionScreen() {
   const hapticsEnabled = usePreferencesStore(
     (s) => s.preferences.hapticsEnabled
   );
+  const soundEnabled = usePreferencesStore(
+    (s) => s.preferences.soundEnabled
+  );
+  const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
+  const [customMinutes, setCustomMinutes] = useState<number | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
 
   const snapshot = useSessionStore((s) => s.snapshot);
   const persistenceError = useSessionStore((s) => s.persistenceError);
@@ -55,6 +64,7 @@ export default function GuidedSessionScreen() {
   const closeSession = useSessionStore((s) => s.closeSession);
 
   useSessionCues(snapshot);
+  useSessionLifecycleSounds(snapshot, countdownSeconds);
 
   const technique = slug
     ? techniqueCatalogService.getTechniqueBySlug(slug)
@@ -63,7 +73,12 @@ export default function GuidedSessionScreen() {
   useEffect(() => {
     const appStateSub = AppState.addEventListener(
       'change',
-      handleAppStateChange
+      (nextAppState) => {
+        if (nextAppState !== 'active') {
+          setCountdownSeconds(null);
+        }
+        handleAppStateChange(nextAppState);
+      }
     );
     return () => {
       appStateSub.remove();
@@ -99,22 +114,45 @@ export default function GuidedSessionScreen() {
     };
   }, [closeSession]);
 
-  const plannedMinutes = resolveMinutes(
+  const initialMinutes = resolveMinutes(
     minutes,
     technique ? technique.estimatedMinutes : [3],
     defaultMinutes
   );
+  const plannedMinutes = customMinutes ?? initialMinutes;
+
+  useEffect(() => {
+    if (countdownSeconds === null || !technique) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (countdownSeconds <= 1) {
+        setCountdownSeconds(null);
+        void startSession(technique, plannedMinutes);
+        return;
+      }
+      setCountdownSeconds((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [countdownSeconds, plannedMinutes, startSession, technique]);
 
   const handleBegin = useCallback(() => {
-    if (!technique) return;
-    void startSession(technique, plannedMinutes);
-  }, [plannedMinutes, startSession, technique]);
+    if (!technique || countdownSeconds !== null) return;
+    setCountdownSeconds(3);
+  }, [countdownSeconds, technique]);
+
+  const handleCancelCountdown = useCallback(() => {
+    setCountdownSeconds(null);
+  }, []);
 
   const handleEnd = useCallback(() => {
     void endSession();
   }, [endSession]);
 
   const handleClose = useCallback(() => {
+    setCountdownSeconds(null);
     closeSession();
     router.back();
   }, [closeSession, router]);
@@ -133,7 +171,9 @@ export default function GuidedSessionScreen() {
   }
 
   const isImmersiveActive =
-    snapshot?.status === 'running' || snapshot?.status === 'paused';
+    snapshot?.status === 'running' ||
+    snapshot?.status === 'paused' ||
+    countdownSeconds !== null;
 
   return (
     <SafeAreaView
@@ -150,13 +190,23 @@ export default function GuidedSessionScreen() {
           plannedMinutes={plannedMinutes}
           snapshot={snapshot}
           hapticsEnabled={hapticsEnabled}
+          soundEnabled={soundEnabled}
+          countdownSeconds={countdownSeconds}
           persistenceError={persistenceError}
           onBegin={handleBegin}
+          onCancelCountdown={handleCancelCountdown}
           onPause={pauseSession}
           onResume={resumeSession}
           onSkipHold={skipHold}
           onEnd={handleEnd}
           onClose={handleClose}
+          onToggleHaptics={(enabled) =>
+            void updatePreferences({ hapticsEnabled: enabled })
+          }
+          onToggleSound={(enabled) =>
+            void updatePreferences({ soundEnabled: enabled })
+          }
+          onChangeMinutes={setCustomMinutes}
         />
       </View>
     </SafeAreaView>

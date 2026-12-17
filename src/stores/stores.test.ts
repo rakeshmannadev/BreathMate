@@ -46,16 +46,27 @@ describe('Zustand hydration stores', () => {
     ]);
   });
 
-  it('hydrates onboarding state and persists completion', async () => {
+  it('hydrates onboarding state and persists completion with profile and mood', async () => {
     await useOnboardingStore.getState().hydrate();
     expect(useOnboardingStore.getState().onboarding.completed).toBe(false);
 
-    const ok = await useOnboardingStore.getState().completeOnboarding('1.0.0');
+    const ok = await useOnboardingStore.getState().completeOnboarding({
+      safetyNoticeVersion: '1.0.0',
+      userName: 'Maya',
+      userAge: 26,
+      initialMood: 'Anxious',
+    });
     expect(ok).toBe(true);
     expect(useOnboardingStore.getState().onboarding.completed).toBe(true);
+    expect(useOnboardingStore.getState().onboarding.userName).toBe('Maya');
+    expect(useOnboardingStore.getState().onboarding.userAge).toBe(26);
+    expect(useOnboardingStore.getState().onboarding.initialMood).toBe('Anxious');
 
     useOnboardingStore.getState().resetInMemory();
     await useOnboardingStore.getState().hydrate();
     expect(useOnboardingStore.getState().onboarding.completed).toBe(true);
+    expect(useOnboardingStore.getState().onboarding.userName).toBe('Maya');
+    expect(useOnboardingStore.getState().onboarding.userAge).toBe(26);
+    expect(useOnboardingStore.getState().onboarding.initialMood).toBe('Anxious');
   });
 });

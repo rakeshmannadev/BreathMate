@@ -7,10 +7,17 @@ import {
   removeStorageItem,
   writeJsonStorageItem,
 } from '../asyncStorageAdapter';
-import { type OnboardingState, onboardingStateSchema } from '../models';
+import { type MoodFeel, type OnboardingState, onboardingStateSchema } from '../models';
 import { STORAGE_KEYS } from '../storageKeys';
 
 export const CURRENT_SAFETY_NOTICE_VERSION = '1.0.0';
+
+export interface OnboardingCompletionInput {
+  safetyNoticeVersion?: string;
+  userName?: string;
+  userAge?: number;
+  initialMood?: MoodFeel;
+}
 
 export function createDefaultOnboardingState(): OnboardingState {
   return {
@@ -22,7 +29,7 @@ export interface OnboardingRepository {
   get: () => Promise<StorageReadResult<OnboardingState>>;
   set: (state: OnboardingState) => Promise<StorageWriteResult>;
   markCompleted: (
-    safetyNoticeVersion?: string
+    optionsOrVersion?: string | OnboardingCompletionInput
   ) => Promise<StorageReadResult<OnboardingState>>;
   clear: () => Promise<StorageWriteResult>;
 }
@@ -43,12 +50,30 @@ export function createOnboardingRepository(
     writeJsonStorageItem(storage, STORAGE_KEYS.ONBOARDING, state);
 
   const markCompleted = async (
-    safetyNoticeVersion: string = CURRENT_SAFETY_NOTICE_VERSION
+    optionsOrVersion: string | OnboardingCompletionInput = CURRENT_SAFETY_NOTICE_VERSION
   ): Promise<StorageReadResult<OnboardingState>> => {
+    const options: OnboardingCompletionInput =
+      typeof optionsOrVersion === 'string'
+        ? { safetyNoticeVersion: optionsOrVersion }
+        : optionsOrVersion;
+
+    const trimmedName = options.userName?.trim();
+    const validAge =
+      options.userAge !== undefined &&
+      Number.isInteger(options.userAge) &&
+      options.userAge >= 1 &&
+      options.userAge <= 150
+        ? options.userAge
+        : undefined;
+
     const next: OnboardingState = {
       completed: true,
       completedAt: now(),
-      safetyNoticeVersion,
+      safetyNoticeVersion:
+        options.safetyNoticeVersion ?? CURRENT_SAFETY_NOTICE_VERSION,
+      ...(trimmedName ? { userName: trimmedName } : {}),
+      ...(validAge !== undefined ? { userAge: validAge } : {}),
+      ...(options.initialMood ? { initialMood: options.initialMood } : {}),
     };
     const writeResult = await set(next);
     if (!writeResult.ok) {

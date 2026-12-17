@@ -9,14 +9,17 @@ import { ErrorStateView } from '@/components/common/StateViews';
 import type { BreathingTechnique } from '@/domain/breathing/types';
 import { calculateProgressSummary } from '@/domain/progress/streaks';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import type { BreathingSessionRecord } from '@/storage/models';
+import type { BreathingSessionRecord, MoodFeel } from '@/storage/models';
 import {
   AppRadii,
   AppSpacing,
   AppTypography,
   MIN_TOUCH_TARGET,
 } from '@/theme/tokens';
-import { pickRecommendedTechnique } from './homeHelpers';
+import {
+  pickRecommendedTechnique,
+  pickTechniqueForMood,
+} from './homeHelpers';
 
 const CATEGORY_LABELS: Record<BreathingTechnique['category'], string> = {
   beginner: 'Relaxation',
@@ -33,6 +36,9 @@ export interface HomeViewProps {
   defaultDurationMinutes: number;
   todayKey: string;
   currentHour: number;
+  userName?: string;
+  userAge?: number;
+  initialMood?: MoodFeel;
   catalogError?: string | null;
   onStartSession: (slug: string, minutes: number) => void;
   onOpenTechnique: (slug: string) => void;
@@ -49,6 +55,8 @@ export function HomeView({
   defaultDurationMinutes,
   todayKey,
   currentHour,
+  userName,
+  initialMood,
   catalogError,
   onStartSession,
   onOpenTechnique,
@@ -63,22 +71,42 @@ export function HomeView({
     sessions,
     currentHour
   );
-  const featuredTechnique =
-    techniques.find((technique) =>
-      technique.slug === 'four-seven-eight' ||
-      technique.name === '4-7-8 Breathing'
-    ) ?? recommendedPick?.technique;
-  const [selectedMood, setSelectedMood] = useState('Stressed');
+  const [moodOverride, setMoodOverride] = useState<MoodFeel | null>(null);
+  const selectedMood = moodOverride ?? initialMood ?? 'Stressed';
+
+  const trimmedName = userName?.trim();
+  const greetingText = trimmedName ? `Hello, ${trimmedName}!` : 'Hello!';
+  const avatarInitial = trimmedName
+    ? trimmedName.charAt(0).toUpperCase()
+    : 'M';
+
+  const moodPick = pickTechniqueForMood(techniques, selectedMood);
+  const featuredTechnique = moodPick?.technique ?? recommendedPick?.technique;
+  const featuredMinutes = featuredTechnique
+    ? featuredTechnique.estimatedMinutes.includes(defaultDurationMinutes)
+      ? defaultDurationMinutes
+      : (featuredTechnique.estimatedMinutes[0] ?? 3)
+    : defaultDurationMinutes;
+  const cycleDurationSeconds = featuredTechnique
+    ? featuredTechnique.cycle.phases.reduce(
+        (total, phase) => total + phase.durationSeconds,
+        0
+      )
+    : 0;
+  const guidedCycles =
+    cycleDurationSeconds > 0
+      ? Math.max(1, Math.round((featuredMinutes * 60) / cycleDurationSeconds))
+      : 6;
   const [catalogFilter, setCatalogFilter] = useState<
     'all' | 'stress' | 'focus'
   >('all');
 
-  const mochiNotes: Record<string, string> = {
-    Calm: 'Nice and steady. Keep that ease with a 4-minute Box session.',
+  const mochiNotes: Record<MoodFeel, string> = {
+    Calm: 'Nice and steady. Keep that ease with Gentle Paced Breathing.',
     Stressed: "Long day? Let's slow your pulse with 4-7-8 calm.",
-    Tired: 'Sleepy paws! Try Morning Energizer for a gentle lift.',
+    Tired: 'Sleepy paws! Try Gentle Paced Breathing for a soft lift.',
     Focused: 'Sharp mind! Box Breathing keeps your clarity locked in.',
-    Anxious: 'Safe here. Try two Physiological Sighs at your own pace.',
+    Anxious: 'Safe here. Try Extended Exhale at your own pace.',
   };
 
   const filteredTechniques = useMemo(() => {
@@ -100,7 +128,7 @@ export function HomeView({
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <Text style={[styles.hello, { color: theme.textSecondary }]}>
-            Hello, Maya!
+            {greetingText}
           </Text>
           <Text style={[styles.title, { color: theme.text }]}>
             How do you feel today?
@@ -132,7 +160,9 @@ export function HomeView({
               borderColor: theme.border,
             }]}
           >
-            <Text style={[styles.avatarText, { color: theme.text }]}>M</Text>
+            <Text style={[styles.avatarText, { color: theme.text }]}>
+              {avatarInitial}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -156,7 +186,7 @@ export function HomeView({
               accessibilityRole="button"
               accessibilityLabel={mood}
               accessibilityState={{ selected }}
-              onPress={() => setSelectedMood(mood)}
+              onPress={() => setMoodOverride(mood)}
               style={styles.moodButton}
             >
               <View style={[styles.moodCircle, {
@@ -225,10 +255,10 @@ export function HomeView({
           <View style={styles.featuredMetric}>
             <View>
               <Text style={[styles.featuredMinutes, { color: theme.text }]}>
-                5 min
+                {featuredMinutes} min
               </Text>
               <Text style={[styles.featuredCycles, { color: theme.textSecondary }]}>
-                6 guided cycles with Mochi
+                {guidedCycles} guided cycles with Mochi
               </Text>
             </View>
             <View style={styles.cadenceArc} />
@@ -240,7 +270,7 @@ export function HomeView({
               style={styles.beginButton}
               onPress={() => onStartSession(
                 featuredTechnique.slug,
-                5
+                featuredMinutes
               )}
             />
             <Pressable

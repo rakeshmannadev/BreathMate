@@ -11,6 +11,7 @@ import {
   computePhaseVolume,
   shouldLoopPhaseAudio,
   useSessionCues,
+  useSessionLifecycleSounds,
 } from '@/hooks/use-session-cues';
 import { techniqueCatalogService } from '@/services/techniqueCatalog.service';
 import { usePreferencesStore } from '@/stores/preferences.store';
@@ -69,6 +70,17 @@ function makeMockPlayer(duration = 6) {
 
 function Harness({ snapshot }: { snapshot: SessionSnapshot | null }) {
   useSessionCues(snapshot);
+  return null;
+}
+
+function LifecycleHarness({
+  snapshot,
+  countdownSeconds,
+}: {
+  snapshot: SessionSnapshot | null;
+  countdownSeconds: number | null;
+}) {
+  useSessionLifecycleSounds(snapshot, countdownSeconds);
   return null;
 }
 
@@ -276,5 +288,89 @@ describe('useSessionCues', () => {
 
     await render(<Harness snapshot={makeSnapshot(0)} />);
     expect(player.play).not.toHaveBeenCalled();
+  });
+
+  it('plays timer_countdown.mp3 during countdown and end.mp3 when session ends', async () => {
+    const countdownPlayer = makeMockPlayer(3);
+    const endPlayer = makeMockPlayer(2);
+    let idx = 0;
+    (useAudioPlayer as jest.Mock).mockImplementation(() => {
+      const player = idx % 2 === 0 ? countdownPlayer : endPlayer;
+      idx += 1;
+      return player;
+    });
+
+    usePreferencesStore.setState({
+      preferences: {
+        ...usePreferencesStore.getState().preferences,
+        soundEnabled: true,
+      },
+    });
+
+    const { rerender } = await render(
+      <LifecycleHarness snapshot={null} countdownSeconds={3} />
+    );
+    expect(countdownPlayer.play).toHaveBeenCalledTimes(1);
+    expect(endPlayer.play).not.toHaveBeenCalled();
+
+    // Countdown continues -> does not re-trigger play
+    await rerender(<LifecycleHarness snapshot={null} countdownSeconds={2} />);
+    expect(countdownPlayer.play).toHaveBeenCalledTimes(1);
+
+    // Session starts -> countdown stops, running does not play end sound
+    await rerender(
+      <LifecycleHarness
+        snapshot={makeSnapshot(0, { status: 'running' })}
+        countdownSeconds={null}
+      />
+    );
+    expect(countdownPlayer.pause).toHaveBeenCalled();
+    expect(endPlayer.play).not.toHaveBeenCalled();
+
+    // User ends session -> end.mp3 plays once
+    await rerender(
+      <LifecycleHarness
+        snapshot={makeSnapshot(0, { status: 'ended-early' })}
+        countdownSeconds={null}
+      />
+    );
+    expect(endPlayer.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not play countdown or end sounds when soundEnabled is false', async () => {
+    const countdownPlayer = makeMockPlayer(3);
+    const endPlayer = makeMockPlayer(2);
+    let idx = 0;
+    (useAudioPlayer as jest.Mock).mockImplementation(() => {
+      const player = idx % 2 === 0 ? countdownPlayer : endPlayer;
+      idx += 1;
+      return player;
+    });
+
+    usePreferencesStore.setState({
+      preferences: {
+        ...usePreferencesStore.getState().preferences,
+        soundEnabled: false,
+      },
+    });
+
+    const { rerender } = await render(
+      <LifecycleHarness snapshot={null} countdownSeconds={3} />
+    );
+    expect(countdownPlayer.play).not.toHaveBeenCalled();
+
+    await rerender(
+      <LifecycleHarness
+        snapshot={makeSnapshot(0, { status: 'running' })}
+        countdownSeconds={null}
+      />
+    );
+    await rerender(
+      <LifecycleHarness
+        snapshot={makeSnapshot(0, { status: 'ended-early' })}
+        countdownSeconds={null}
+      />
+    );
+    expect(endPlayer.play).not.toHaveBeenCalled();
   });
 });

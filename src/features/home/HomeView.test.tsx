@@ -40,7 +40,7 @@ const sampleSessions: BreathingSessionRecord[] = [
 describe('HomeView', () => {
   const techniques = techniqueCatalogService.getAllTechniques();
 
-  it('renders the Stitch mood, Mochi, featured, and catalog sections', async () => {
+  it('renders the Stitch mood, Mochi, featured, and catalog sections with user name and initial mood', async () => {
     const { getByText, getAllByText } = await render(
       <HomeView
         sessions={[]}
@@ -50,6 +50,9 @@ describe('HomeView', () => {
         defaultDurationMinutes={3}
         todayKey="2026-12-16"
         currentHour={9}
+        userName="Maya"
+        userAge={26}
+        initialMood="Anxious"
         onStartSession={jest.fn()}
         onOpenTechnique={jest.fn()}
         onToggleFavorite={jest.fn()}
@@ -60,9 +63,9 @@ describe('HomeView', () => {
 
     expect(getByText('Hello, Maya!')).toBeTruthy();
     expect(getByText('How do you feel today?')).toBeTruthy();
-    expect(getByText('Stressed')).toBeTruthy();
+    expect(getByText('Recommended for Anxious')).toBeTruthy();
     expect(getByText('Breathing catalog')).toBeTruthy();
-    expect(getAllByText('Gentle Paced Breathing').length).toBeGreaterThanOrEqual(1);
+    expect(getAllByText('Extended Exhale').length).toBeGreaterThanOrEqual(1);
   });
 
   it('supports mood, catalog, progress, and begin-session actions', async () => {
@@ -87,17 +90,26 @@ describe('HomeView', () => {
       />
     );
 
+    expect(getByText('Hello!')).toBeTruthy();
     expect(getByText('How do you feel today?')).toBeTruthy();
     expect(getByText('Breathing catalog')).toBeTruthy();
     expect(getAllByText('4-7-8 Breathing').length).toBeGreaterThanOrEqual(1);
 
     await fireEvent.press(getByRole('button', { name: 'Calm' }));
     expect(getByText(/Nice and steady/)).toBeTruthy();
+    expect(getByText('Recommended for Calm')).toBeTruthy();
 
     await fireEvent.press(
       getByRole('button', { name: 'Begin session' })
     );
-    expect(onStartSession).toHaveBeenCalledWith('four-seven-eight', 5);
+    expect(onStartSession).toHaveBeenCalledWith('gentle-paced-breathing', 3);
+
+    await fireEvent.press(getByRole('button', { name: 'Focused' }));
+    expect(getByText('Recommended for Focused')).toBeTruthy();
+    await fireEvent.press(
+      getByRole('button', { name: 'Begin session' })
+    );
+    expect(onStartSession).toHaveBeenCalledWith('box-breathing', 3);
 
     await fireEvent.press(
       getByRole('button', { name: 'Open progress' })

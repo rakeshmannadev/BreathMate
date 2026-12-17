@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 
 import { BreathingGuideVisual } from "@/components/breathing/BreathingGuideVisual";
 import { PrimaryButton, SecondaryButton } from "@/components/common/Buttons";
@@ -26,31 +27,92 @@ export interface GuidedSessionViewProps {
   plannedMinutes: number;
   snapshot: SessionSnapshot | null;
   hapticsEnabled: boolean;
+  soundEnabled?: boolean;
+  countdownSeconds?: number | null;
   persistenceError?: string | null;
   onBegin: () => void;
+  onCancelCountdown?: () => void;
   onPause: () => void;
   onResume: () => void;
   onSkipHold: () => void;
   onEnd: () => void;
   onClose: () => void;
+  onToggleHaptics?: (enabled: boolean) => void;
+  onToggleSound?: (enabled: boolean) => void;
+  onChangeMinutes?: (minutes: number) => void;
 }
+
+const MIN_SESSION_MINUTES = 1;
+const MAX_SESSION_MINUTES = 60;
 
 export function GuidedSessionView({
   technique,
   plannedMinutes,
   snapshot,
   hapticsEnabled,
+  soundEnabled = true,
+  countdownSeconds = null,
   persistenceError,
   onBegin,
+  onCancelCountdown,
   onPause,
   onResume,
   onSkipHold,
   onEnd,
   onClose,
+  onToggleHaptics,
+  onToggleSound,
+  onChangeMinutes,
 }: GuidedSessionViewProps) {
   const theme = useAppTheme();
 
+  if (
+    (!snapshot || snapshot.status === "idle") &&
+    countdownSeconds !== null &&
+    countdownSeconds > 0
+  ) {
+    return (
+      <View style={styles.activeCanvas}>
+        <View style={styles.activeHeader}>
+          <Text style={styles.countdownEyebrow}>GET READY</Text>
+          <Text style={styles.activeTitle}>{technique.name}</Text>
+        </View>
+
+        <View style={styles.countdownCenter}>
+          <Text
+            style={styles.countdownNumber}
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={`Starting in ${countdownSeconds}`}
+          >
+            {countdownSeconds}
+          </Text>
+          <Text style={styles.countdownHint}>
+            Settle into a comfortable position…
+          </Text>
+        </View>
+
+        <View style={styles.countdownFooter}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel countdown"
+            onPress={onCancelCountdown ?? onClose}
+            style={({ pressed }) => [
+              styles.immersivePill,
+              styles.countdownCancelPill,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.immersivePillText}>Cancel</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   if (!snapshot || snapshot.status === "idle") {
+    const canDecrease = plannedMinutes > MIN_SESSION_MINUTES;
+    const canIncrease = plannedMinutes < MAX_SESSION_MINUTES;
+
     return (
       <View style={styles.root}>
         <View style={styles.topBar}>
@@ -65,23 +127,182 @@ export function GuidedSessionView({
           </Text>
         </View>
 
-        <CalmCard elevated>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>
-            Before you begin
-          </Text>
-          {technique.safetyNotes.map((note) => (
-            <Text
-              key={note}
-              style={[styles.cardBody, { color: theme.textSecondary }]}
-            >
-              • {note}
+        <ScrollView
+          style={styles.preStartScroll}
+          contentContainerStyle={styles.preStartScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <CalmCard elevated>
+            <View style={styles.setupSection}>
+              <View style={styles.durationHeaderRow}>
+                <Text style={[styles.cardTitle, { color: theme.text }]}>
+                  Duration
+                </Text>
+                <View style={styles.stepperRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease duration"
+                    accessibilityState={{ disabled: !canDecrease }}
+                    disabled={!canDecrease || !onChangeMinutes}
+                    onPress={() =>
+                      onChangeMinutes?.(
+                        Math.max(MIN_SESSION_MINUTES, plannedMinutes - 1)
+                      )
+                    }
+                    style={[
+                      styles.stepperButton,
+                      {
+                        backgroundColor: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        opacity: canDecrease ? 1 : 0.4,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.stepperText, { color: theme.text }]}>
+                      −
+                    </Text>
+                  </Pressable>
+                  <Text
+                    style={[styles.stepperValue, { color: theme.accent }]}
+                    accessibilityLabel={`${plannedMinutes} minutes selected`}
+                  >
+                    {plannedMinutes} min
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase duration"
+                    accessibilityState={{ disabled: !canIncrease }}
+                    disabled={!canIncrease || !onChangeMinutes}
+                    onPress={() =>
+                      onChangeMinutes?.(
+                        Math.min(MAX_SESSION_MINUTES, plannedMinutes + 1)
+                      )
+                    }
+                    style={[
+                      styles.stepperButton,
+                      {
+                        backgroundColor: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        opacity: canIncrease ? 1 : 0.4,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.stepperText, { color: theme.text }]}>
+                      +
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.durationPresetRow}>
+                {technique.estimatedMinutes.map((minutesOption) => {
+                  const selected = plannedMinutes === minutesOption;
+                  return (
+                    <Pressable
+                      key={minutesOption}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${minutesOption} minute duration`}
+                      accessibilityState={{ selected }}
+                      disabled={!onChangeMinutes}
+                      onPress={() => onChangeMinutes?.(minutesOption)}
+                      style={[
+                        styles.durationChip,
+                        {
+                          backgroundColor: selected
+                            ? theme.accentSoft
+                            : theme.surfaceMuted,
+                          borderColor: selected ? theme.accent : theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.durationChipLabel,
+                          { color: selected ? theme.accent : theme.text },
+                        ]}
+                      >
+                        {minutesOption} min
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View
+              style={[styles.divider, { backgroundColor: theme.border }]}
+            />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: theme.text }]}>
+                  Sound cues
+                </Text>
+                <Text
+                  style={[styles.cardBody, { color: theme.textSecondary }]}
+                >
+                  Soft chimes for inhale, hold, and exhale.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Toggle sound cues"
+                value={soundEnabled}
+                onValueChange={(value) => onToggleSound?.(value)}
+                disabled={!onToggleSound}
+                trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+                thumbColor={
+                  soundEnabled ? theme.accentText : theme.textSecondary
+                }
+              />
+            </View>
+
+            <View
+              style={[styles.divider, { backgroundColor: theme.border }]}
+            />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: theme.text }]}>
+                  Haptic cues
+                </Text>
+                <Text
+                  style={[styles.cardBody, { color: theme.textSecondary }]}
+                >
+                  Gentle vibration on phase transitions.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Toggle haptic cues"
+                value={hapticsEnabled}
+                onValueChange={(value) => onToggleHaptics?.(value)}
+                disabled={!onToggleHaptics}
+                trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+                thumbColor={
+                  hapticsEnabled ? theme.accentText : theme.textSecondary
+                }
+              />
+            </View>
+          </CalmCard>
+
+          <CalmCard>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Before you begin
             </Text>
-          ))}
-          <Text style={[styles.meta, { color: theme.textMuted }]}>
-            {hapticsEnabled ? "Haptic cues: On" : "Haptic cues: Off"} · You can
-            pause or stop at any time.
-          </Text>
-        </CalmCard>
+            {technique.safetyNotes.map((note) => (
+              <Text
+                key={note}
+                style={[styles.cardBody, { color: theme.textSecondary }]}
+              >
+                • {note}
+              </Text>
+            ))}
+            <Text style={[styles.meta, { color: theme.textMuted }]}>
+              {hapticsEnabled ? "Haptic cues: On" : "Haptic cues: Off"} ·{" "}
+              {soundEnabled ? "Sound cues: On" : "Sound cues: Off"} · You can
+              pause or stop at any time.
+            </Text>
+          </CalmCard>
+        </ScrollView>
 
         <View style={styles.actions}>
           <PrimaryButton
@@ -164,12 +385,44 @@ export function GuidedSessionView({
       <View style={styles.activeHeader}>
         <Text style={styles.activeTitle}>{technique.name}</Text>
         <Text style={styles.rhythmSubtitle}>{rhythmSummary}</Text>
-        <View style={styles.progressPill}>
-          <Text style={styles.progressPillText}>
-            Cycle {snapshot.completedCycles + 1} ·{" "}
-            {formatMmSs(snapshot.elapsedSeconds)} /{" "}
-            {formatMmSs(snapshot.targetDurationSeconds)}
-          </Text>
+        <View style={styles.activeMetaRow}>
+          <View style={styles.progressPill}>
+            <Text style={styles.progressPillText}>
+              Cycle {snapshot.completedCycles + 1} ·{" "}
+              {formatMmSs(snapshot.elapsedSeconds)} /{" "}
+              {formatMmSs(snapshot.targetDurationSeconds)}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={soundEnabled ? "Mute sound" : "Unmute sound"}
+            accessibilityState={{ selected: !soundEnabled }}
+            disabled={!onToggleSound}
+            onPress={() => onToggleSound?.(!soundEnabled)}
+            style={({ pressed }) => [
+              styles.mutePill,
+              !soundEnabled && styles.mutePillMuted,
+              pressed && styles.pressed,
+            ]}
+          >
+            <SymbolView
+              name={
+                soundEnabled
+                  ? { ios: "speaker.wave.2.fill", android: "volume_up", web: "volume_up" }
+                  : { ios: "speaker.slash.fill", android: "volume_off", web: "volume_off" }
+              }
+              tintColor={soundEnabled ? "#E3BEB9" : "#FFFFFF"}
+              size={15}
+            />
+            <Text
+              style={[
+                styles.mutePillText,
+                !soundEnabled && styles.mutePillTextMuted,
+              ]}
+            >
+              {soundEnabled ? "Sound on" : "Muted"}
+            </Text>
+          </Pressable>
         </View>
       </View>
 
@@ -288,6 +541,79 @@ const styles = StyleSheet.create({
   actions: {
     gap: AppSpacing.sm,
   },
+  preStartScroll: {
+    flex: 1,
+  },
+  preStartScrollContent: {
+    gap: AppSpacing.md,
+    paddingBottom: AppSpacing.xs,
+  },
+  setupSection: {
+    gap: AppSpacing.sm,
+  },
+  durationHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: AppSpacing.sm,
+  },
+  stepperRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: AppSpacing.sm,
+  },
+  stepperButton: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: AppRadii.pill,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepperText: {
+    ...AppTypography.title,
+    lineHeight: 24,
+  },
+  stepperValue: {
+    ...AppTypography.subtitle,
+    minWidth: 56,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  durationPresetRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: AppSpacing.xs,
+  },
+  durationChip: {
+    minHeight: 36,
+    borderRadius: AppRadii.pill,
+    borderWidth: 1,
+    paddingHorizontal: AppSpacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  durationChipLabel: {
+    ...AppTypography.label,
+    fontVariant: ["tabular-nums"],
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: AppSpacing.md,
+  },
+  switchCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  switchLabel: {
+    ...AppTypography.subtitle,
+    fontSize: 16,
+  },
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -313,6 +639,65 @@ const styles = StyleSheet.create({
   activeHeader: {
     alignItems: "center",
     gap: AppSpacing.xs,
+  },
+  activeMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: AppSpacing.xs,
+  },
+  mutePill: {
+    minHeight: 36,
+    borderRadius: AppRadii.pill,
+    borderWidth: 1,
+    borderColor: "#46312D",
+    backgroundColor: "#241918",
+    paddingHorizontal: AppSpacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  mutePillMuted: {
+    borderColor: "#6DD6E2",
+    backgroundColor: "#2C2327",
+  },
+  mutePillText: {
+    ...AppTypography.label,
+    fontSize: 12,
+    color: "#E3BEB9",
+  },
+  mutePillTextMuted: {
+    color: "#FFFFFF",
+  },
+  countdownEyebrow: {
+    ...AppTypography.label,
+    color: "#E3BEB9",
+    letterSpacing: 1.4,
+  },
+  countdownCenter: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: AppSpacing.md,
+  },
+  countdownNumber: {
+    fontSize: 88,
+    lineHeight: 96,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    fontVariant: ["tabular-nums"],
+  },
+  countdownHint: {
+    ...AppTypography.body,
+    color: "#E3BEB9",
+    textAlign: "center",
+  },
+  countdownFooter: {
+    alignItems: "center",
+  },
+  countdownCancelPill: {
+    minWidth: 160,
   },
   activeTitle: {
     ...AppTypography.title,

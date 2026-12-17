@@ -57,10 +57,22 @@ export const sessionHistorySchema = z.array(breathingSessionRecordSchema);
 
 export const favoritesSchema = z.array(z.string().min(1));
 
+export const moodFeelSchema = z.enum([
+  'Calm',
+  'Stressed',
+  'Tired',
+  'Focused',
+  'Anxious',
+]);
+export type MoodFeel = z.infer<typeof moodFeelSchema>;
+
 export const onboardingStateSchema = z.object({
   completed: z.boolean(),
   completedAt: z.string().min(1).optional(),
   safetyNoticeVersion: z.string().min(1).optional(),
+  userName: z.string().min(1).optional(),
+  userAge: z.number().int().min(1).max(150).optional(),
+  initialMood: moodFeelSchema.optional(),
 });
 export type OnboardingState = z.infer<typeof onboardingStateSchema>;
 

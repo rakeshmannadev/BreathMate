@@ -10,6 +10,8 @@ import { usePreferencesStore } from "@/stores/preferences.store";
 const INHALE_SOUND = require("../../assets/sounds/inhale.mp3");
 const HOLD_SOUND = require("../../assets/sounds/hold.mp3");
 const EXHALE_SOUND = require("../../assets/sounds/exhale.mp3");
+const COUNTDOWN_SOUND = require("../../assets/sounds/timer_countdown.mp3");
+const END_SOUND = require("../../assets/sounds/end.mp3");
 
 const MAX_PLAYBACK_RATE = 2.0;
 const FADE_OUT_MAX_SECONDS = 0.4;
@@ -422,4 +424,122 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
     soundEnabled,
     stopAllPlayers,
   ]);
+}
+
+function playOneShotFromStart(
+  player: AudioPlayerLike,
+  isCancelled: () => boolean,
+): void {
+  const currentTime =
+    typeof player.currentTime === "number" ? player.currentTime : 0;
+  const start = () => {
+    if (isCancelled()) return;
+    try {
+      safeSetLoop(player, false);
+      safeSetVolume(player, 1);
+      player.play();
+    } catch {
+      // Ignore playback errors in silent/unsupported environments.
+    }
+  };
+
+  if (currentTime > 0.05) {
+    void safeSeekTo(player, 0).then(start);
+  } else {
+    start();
+  }
+}
+
+export function useSessionLifecycleSounds(
+  snapshot: SessionSnapshot | null,
+  countdownSeconds: number | null,
+): void {
+  const soundEnabled = usePreferencesStore((s) => s.preferences.soundEnabled);
+  const countdownPlayer = useAudioPlayer(COUNTDOWN_SOUND, {
+    updateInterval: AUDIO_UPDATE_INTERVAL_MS,
+  });
+  const endPlayer = useAudioPlayer(END_SOUND, {
+    updateInterval: AUDIO_UPDATE_INTERVAL_MS,
+  });
+
+  const countdownPlayingRef = useRef(false);
+  const countdownGenerationRef = useRef(0);
+  const wasActiveSessionRef = useRef(false);
+  const endedSessionIdRef = useRef<string | null>(null);
+  const endGenerationRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      countdownGenerationRef.current += 1;
+      endGenerationRef.current += 1;
+      safePause(countdownPlayer);
+      safePause(endPlayer);
+    };
+  }, [countdownPlayer, endPlayer]);
+
+  const isCountdownActive =
+    countdownSeconds !== null &&
+    countdownSeconds > 0 &&
+    (!snapshot || snapshot.status === "idle");
+
+  useEffect(() => {
+    if (!isCountdownActive || !soundEnabled) {
+      if (countdownPlayingRef.current || countdownPlayer.playing) {
+        countdownGenerationRef.current += 1;
+        safePause(countdownPlayer);
+        void safeSeekTo(countdownPlayer, 0);
+      }
+      countdownPlayingRef.current = false;
+      return;
+    }
+
+    if (!countdownPlayingRef.current) {
+      countdownPlayingRef.current = true;
+      const generation = ++countdownGenerationRef.current;
+      playOneShotFromStart(
+        countdownPlayer,
+        () => countdownGenerationRef.current !== generation,
+      );
+    }
+  }, [countdownPlayer, isCountdownActive, soundEnabled]);
+
+  useEffect(() => {
+    if (!snapshot || snapshot.status === "idle") {
+      wasActiveSessionRef.current = false;
+      endedSessionIdRef.current = null;
+      if (endPlayer.playing) {
+        endGenerationRef.current += 1;
+        safePause(endPlayer);
+        void safeSeekTo(endPlayer, 0);
+      }
+      return;
+    }
+
+    if (snapshot.status === "running" || snapshot.status === "paused") {
+      wasActiveSessionRef.current = true;
+      return;
+    }
+
+    if (
+      (snapshot.status === "completed" || snapshot.status === "ended-early") &&
+      wasActiveSessionRef.current &&
+      endedSessionIdRef.current !== snapshot.sessionId
+    ) {
+      wasActiveSessionRef.current = false;
+      endedSessionIdRef.current = snapshot.sessionId;
+      if (soundEnabled) {
+        const generation = ++endGenerationRef.current;
+        playOneShotFromStart(
+          endPlayer,
+          () => endGenerationRef.current !== generation,
+        );
+      }
+      return;
+    }
+
+    if (!soundEnabled && endPlayer.playing) {
+      endGenerationRef.current += 1;
+      safePause(endPlayer);
+    }
+  }, [endPlayer, snapshot, soundEnabled]);
 }
