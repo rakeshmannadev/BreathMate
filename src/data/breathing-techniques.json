@@ -1,0 +1,201 @@
+[
+  {
+    "id": "technique-gentle-paced-v1",
+    "slug": "gentle-paced-breathing",
+    "version": 1,
+    "name": "Gentle Paced Breathing",
+    "shortDescription": "A comfortable, even breathing rhythm.",
+    "description": "Follow a gentle rhythm without holding your breath. Keep each breath comfortable and natural; do not force a deep inhale.",
+    "category": "beginner",
+    "tags": ["gentle", "beginner", "no-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 3, 5, 10],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in gently",
+          "shortInstruction": "Breathe in",
+          "channel": "comfortable",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe out gently",
+          "shortInstruction": "Breathe out",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Keep the breath soft and comfortable; do not force a deep breath.",
+      "Return to your normal breathing or stop if you feel uncomfortable."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": true,
+    "sortOrder": 1
+  },
+  {
+    "id": "technique-extended-exhale-v1",
+    "slug": "extended-exhale",
+    "version": 1,
+    "name": "Extended Exhale",
+    "shortDescription": "A gentle rhythm with a slightly longer exhale.",
+    "description": "Use a comfortable inhale followed by a slightly longer, unforced exhale. Shorten the timing whenever needed.",
+    "category": "relaxation",
+    "tags": ["relaxation", "no-hold", "gentle"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 3, 5],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in comfortably",
+          "shortInstruction": "Breathe in",
+          "channel": "comfortable",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 6,
+          "instruction": "Let the breath out gently",
+          "shortInstruction": "Breathe out",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Do not force the exhale or empty your lungs completely.",
+      "Return to normal breathing if the timing feels uncomfortable."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": true,
+    "sortOrder": 2
+  },
+  {
+    "id": "technique-four-seven-eight-v1",
+    "slug": "four-seven-eight",
+    "version": 1,
+    "name": "4-7-8 Breathing",
+    "shortDescription": "A structured inhale, optional hold, and extended exhale.",
+    "description": "Follow the phases at a comfortable pace. The hold is optional: skip it if it feels uncomfortable, and never strain to match the countdown.",
+    "category": "wind-down",
+    "tags": ["structured", "breath-hold", "reference"],
+    "difficulty": "intermediate",
+    "estimatedMinutes": [1, 3, 5],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in gently through your nose",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "hold",
+          "type": "hold",
+          "durationSeconds": 7,
+          "instruction": "Pause gently; never strain",
+          "shortInstruction": "Optional hold",
+          "channel": "none",
+          "visualState": "hold",
+          "isSkippable": true
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 8,
+          "instruction": "Breathe out gently through your mouth",
+          "shortInstruction": "Exhale",
+          "channel": "mouth",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "This technique includes a breath-hold phase. The hold is optional.",
+      "Do not force or strain to complete a phase.",
+      "Skip the hold or stop and breathe normally if you feel uncomfortable, dizzy, or short of breath."
+    ],
+    "hasBreathHold": true,
+    "isFeatured": true,
+    "sortOrder": 3
+  },
+  {
+    "id": "technique-box-breathing-v1",
+    "slug": "box-breathing",
+    "version": 1,
+    "name": "Box Breathing",
+    "shortDescription": "A four-part breathing pattern with optional pauses.",
+    "description": "A structured four-part pattern. Both pause phases must be optional and skippable. Do not force a breath hold.",
+    "category": "focus",
+    "tags": ["structured", "breath-hold", "focus"],
+    "difficulty": "intermediate",
+    "estimatedMinutes": [1, 3, 5],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in gently",
+          "shortInstruction": "Inhale",
+          "channel": "comfortable",
+          "visualState": "expand"
+        },
+        {
+          "id": "hold-after-inhale",
+          "type": "hold",
+          "durationSeconds": 4,
+          "instruction": "Pause gently or skip this phase",
+          "shortInstruction": "Optional pause",
+          "channel": "none",
+          "visualState": "hold",
+          "isSkippable": true
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe out gently",
+          "shortInstruction": "Exhale",
+          "channel": "comfortable",
+          "visualState": "contract"
+        },
+        {
+          "id": "hold-after-exhale",
+          "type": "hold",
+          "durationSeconds": 4,
+          "instruction": "Pause gently or skip this phase",
+          "shortInstruction": "Optional pause",
+          "channel": "none",
+          "visualState": "rest",
+          "isSkippable": true
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Both pause phases are optional and can be skipped.",
+      "Do not strain, compete with the timer, or continue if uncomfortable."
+    ],
+    "hasBreathHold": true,
+    "isFeatured": false,
+    "sortOrder": 4
+  }
+]

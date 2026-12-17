@@ -1,0 +1,370 @@
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+
+import { SecondaryButton } from '@/components/common/Buttons';
+import { CalmCard } from '@/components/common/CalmCard';
+import { ScreenContainer } from '@/components/common/ScreenContainer';
+import { ErrorStateView } from '@/components/common/StateViews';
+import { ReminderSettingsCard } from '@/features/settings/ReminderSettingsCard';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { clearAllLocalData, exportLocalData } from '@/services/export.service';
+import { usePreferencesStore } from '@/stores/preferences.store';
+import {
+  AppRadii,
+  AppSpacing,
+  AppTypography,
+  MIN_TOUCH_TARGET,
+} from '@/theme/tokens';
+
+const DURATION_OPTIONS = [1, 3, 5, 10] as const;
+const DAILY_GOAL_OPTIONS = [0, 3, 5, 10] as const;
+
+export default function SettingsScreen() {
+  const theme = useAppTheme();
+  const router = useRouter();
+  const preferences = usePreferencesStore((s) => s.preferences);
+  const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
+  const error = usePreferencesStore((s) => s.error);
+
+  const [dataMessage, setDataMessage] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+
+  const handleExport = async () => {
+    setDataMessage(null);
+    const result = await exportLocalData();
+    if (result.ok) {
+      setDataMessage('Local data export is ready.');
+    } else if (!result.cancelled && result.error) {
+      setDataMessage(result.error);
+    }
+  };
+
+  const executeClearData = async () => {
+    setConfirmingClear(false);
+    const result = await clearAllLocalData();
+    if (!result.ok) {
+      setDataMessage(result.error ?? 'Failed to clear local data.');
+      return;
+    }
+    router.replace('/onboarding');
+  };
+
+  const handleRequestClear = () => {
+    if (Platform.OS === 'web') {
+      setConfirmingClear(true);
+      return;
+    }
+    Alert.alert(
+      'Clear all local data?',
+      'This permanently removes your preferences, favourites, reminders, onboarding state, and session history from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear data',
+          style: 'destructive',
+          onPress: () => void executeClearData(),
+        },
+      ]
+    );
+  };
+
+  return (
+    <ScreenContainer>
+      <View style={styles.header}>
+        <Text style={[styles.eyebrow, { color: theme.accent }]}>
+          PREFERENCES
+        </Text>
+        <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
+      </View>
+
+      {error ? <ErrorStateView message={error} /> : null}
+
+      <CalmCard>
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Sound cues
+            </Text>
+            <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+              Soft chime cues for inhale, hold, and exhale transitions.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Toggle sound cues"
+            value={preferences.soundEnabled}
+            onValueChange={(value) =>
+              void updatePreferences({ soundEnabled: value })
+            }
+            trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+            thumbColor={
+              preferences.soundEnabled ? theme.accentText : theme.textSecondary
+            }
+          />
+        </View>
+      </CalmCard>
+
+      <CalmCard>
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Haptic cues
+            </Text>
+            <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+              Gentle vibration when a breathing phase changes.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Toggle haptic cues"
+            value={preferences.hapticsEnabled}
+            onValueChange={(value) =>
+              void updatePreferences({ hapticsEnabled: value })
+            }
+            trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+            thumbColor={
+              preferences.hapticsEnabled
+                ? theme.accentText
+                : theme.textSecondary
+            }
+          />
+        </View>
+      </CalmCard>
+
+      <CalmCard>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Default session duration
+        </Text>
+        <View style={styles.chipsRow}>
+          {DURATION_OPTIONS.map((minutes) => {
+            const selected = preferences.defaultDurationMinutes === minutes;
+            return (
+              <Pressable
+                key={minutes}
+                accessibilityRole="button"
+                accessibilityLabel={`Default duration: ${minutes} minutes`}
+                accessibilityState={{ selected }}
+                onPress={() =>
+                  void updatePreferences({ defaultDurationMinutes: minutes })
+                }
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selected
+                      ? theme.accentSoft
+                      : theme.surfaceElevated,
+                    borderColor: selected ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipLabel,
+                    { color: selected ? theme.accent : theme.text },
+                  ]}
+                >
+                  {minutes}m
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </CalmCard>
+
+      <CalmCard>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Daily habit target
+        </Text>
+        <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+          An optional personal habit target, never a requirement.
+        </Text>
+        <View style={styles.chipsRow}>
+          {DAILY_GOAL_OPTIONS.map((minutes) => {
+            const selected = preferences.dailyGoalMinutes === minutes;
+            const label = minutes === 0 ? 'Off' : `${minutes}m`;
+            return (
+              <Pressable
+                key={minutes}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  minutes === 0
+                    ? 'Turn off daily habit target'
+                    : `Daily target: ${minutes} minutes`
+                }
+                accessibilityState={{ selected }}
+                onPress={() =>
+                  void updatePreferences({ dailyGoalMinutes: minutes })
+                }
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selected
+                      ? theme.accentSoft
+                      : theme.surfaceElevated,
+                    borderColor: selected ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipLabel,
+                    { color: selected ? theme.accent : theme.text },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </CalmCard>
+
+      <ReminderSettingsCard />
+
+      <CalmCard>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Privacy & local data
+        </Text>
+        <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+          Keep Breathing has no account system and no backend server. Your
+          preferences, favourites, reminders, and session history are stored
+          only on this device. Uninstalling the app or clearing app data may
+          permanently remove local records.
+        </Text>
+
+        <View style={styles.dataActions}>
+          <SecondaryButton
+            label="Export local data (JSON)"
+            accessibilityLabel="Export local app data as JSON"
+            onPress={() => void handleExport()}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear all local app data"
+            onPress={handleRequestClear}
+            style={[
+              styles.dangerButton,
+              {
+                backgroundColor: theme.dangerSoft,
+                borderColor: theme.danger,
+              },
+            ]}
+          >
+            <Text style={[styles.dangerLabel, { color: theme.danger }]}>
+              Clear all local data
+            </Text>
+          </Pressable>
+        </View>
+
+        {confirmingClear ? (
+          <View style={styles.confirmBox}>
+            <Text style={[styles.sectionBody, { color: theme.danger }]}>
+              Confirm clearing all local preferences, favourites, reminders, and
+              history?
+            </Text>
+            <View style={styles.chipsRow}>
+              <SecondaryButton
+                label="Cancel"
+                onPress={() => setConfirmingClear(false)}
+              />
+              <SecondaryButton
+                label="Confirm clear"
+                onPress={() => void executeClearData()}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {dataMessage ? (
+          <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+            {dataMessage}
+          </Text>
+        ) : null}
+      </CalmCard>
+
+      <Text style={[styles.versionText, { color: theme.textMuted }]}>
+        Keep Breathing v{appVersion} · Offline-first
+      </Text>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    gap: AppSpacing.xs,
+  },
+  eyebrow: {
+    ...AppTypography.label,
+    letterSpacing: 1.2,
+  },
+  title: {
+    ...AppTypography.hero,
+  },
+  sectionTitle: {
+    ...AppTypography.subtitle,
+  },
+  sectionBody: {
+    ...AppTypography.caption,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: AppSpacing.md,
+  },
+  switchText: {
+    flex: 1,
+    gap: AppSpacing.xs,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: AppSpacing.sm,
+    marginTop: AppSpacing.xs,
+  },
+  chip: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: AppRadii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: AppSpacing.sm,
+  },
+  chipLabel: {
+    ...AppTypography.label,
+  },
+  dataActions: {
+    gap: AppSpacing.sm,
+    marginTop: AppSpacing.xs,
+  },
+  dangerButton: {
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: AppRadii.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: AppSpacing.xl,
+  },
+  dangerLabel: {
+    ...AppTypography.bodyMedium,
+    fontWeight: '600',
+  },
+  confirmBox: {
+    gap: AppSpacing.sm,
+    marginTop: AppSpacing.sm,
+  },
+  versionText: {
+    ...AppTypography.caption,
+    textAlign: 'center',
+  },
+});
