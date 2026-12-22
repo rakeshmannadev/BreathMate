@@ -17,12 +17,18 @@ describe('catalogSchema / parseTechniqueCatalog', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(result.techniques).toHaveLength(4);
+    expect(result.techniques).toHaveLength(10);
     expect(result.techniques.map((t) => t.slug)).toEqual([
       'gentle-paced-breathing',
       'extended-exhale',
       'four-seven-eight',
       'box-breathing',
+      'physiological-sigh',
+      'coherent-breathing',
+      'sama-vritti',
+      'morning-energy-breath',
+      'sleep-drift',
+      'post-meeting-reset',
     ]);
   });
 

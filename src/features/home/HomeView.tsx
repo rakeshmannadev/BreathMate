@@ -1,11 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import Svg, { Ellipse, Path } from 'react-native-svg';
 
 import { PrimaryButton } from '@/components/common/Buttons';
 import { ScreenContainer } from '@/components/common/ScreenContainer';
 import { ErrorStateView } from '@/components/common/StateViews';
+import { MochiCompanion } from '@/components/companion/MochiCompanion';
+import {
+  calculateSparksFromSessions,
+  getMochiDailyWhisper,
+  getUnlockedSanctuaryItems,
+} from '@/domain/companion/companion';
 import type { BreathingTechnique } from '@/domain/breathing/types';
 import { calculateProgressSummary } from '@/domain/progress/streaks';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -17,6 +22,7 @@ import {
   MIN_TOUCH_TARGET,
 } from '@/theme/tokens';
 import {
+  getDailyRitualLabel,
   pickRecommendedTechnique,
   pickTechniqueForMood,
 } from './homeHelpers';
@@ -40,7 +46,11 @@ export interface HomeViewProps {
   userAge?: number;
   initialMood?: MoodFeel;
   catalogError?: string | null;
-  onStartSession: (slug: string, minutes: number) => void;
+  onStartSession: (
+    slug: string,
+    minutes: number,
+    options?: { moodBefore?: MoodFeel; quickStart?: boolean }
+  ) => void;
   onOpenTechnique: (slug: string) => void;
   onToggleFavorite: (techniqueId: string) => void;
   onOpenProgress: () => void;
@@ -65,14 +75,33 @@ export function HomeView({
   onOpenExplore,
 }: HomeViewProps) {
   const theme = useAppTheme();
+  const [moodOverride, setMoodOverride] = useState<MoodFeel | null>(null);
+  const selectedMood = moodOverride ?? initialMood ?? 'Stressed';
+
   const summary = calculateProgressSummary(sessions, todayKey);
+  const dailyGoalSeconds = dailyGoalMinutes > 0 ? dailyGoalMinutes * 60 : 0;
+  const dailyGoalRatio =
+    dailyGoalSeconds > 0
+      ? Math.min(1, summary.todayCompletedSeconds / dailyGoalSeconds)
+      : 0;
+  const dailyGoalMet =
+    dailyGoalSeconds > 0 && summary.todayCompletedSeconds >= dailyGoalSeconds;
+  const ritualLabel = getDailyRitualLabel(currentHour);
+  const sparks = calculateSparksFromSessions(sessions);
+  const unlockedSanctuary = getUnlockedSanctuaryItems(sparks);
+  const latestSanctuaryItem = unlockedSanctuary[unlockedSanctuary.length - 1];
+  const mochiWhisper = getMochiDailyWhisper({
+    mood: selectedMood,
+    currentHour,
+    currentStreak: summary.currentStreak,
+    todayCompletedSeconds: summary.todayCompletedSeconds,
+    lastSession: sessions[0],
+  });
   const recommendedPick = pickRecommendedTechnique(
     techniques,
     sessions,
     currentHour
   );
-  const [moodOverride, setMoodOverride] = useState<MoodFeel | null>(null);
-  const selectedMood = moodOverride ?? initialMood ?? 'Stressed';
 
   const trimmedName = userName?.trim();
   const greetingText = trimmedName ? `Hello, ${trimmedName}!` : 'Hello!';
@@ -100,14 +129,6 @@ export function HomeView({
   const [catalogFilter, setCatalogFilter] = useState<
     'all' | 'stress' | 'focus'
   >('all');
-
-  const mochiNotes: Record<MoodFeel, string> = {
-    Calm: 'Nice and steady. Keep that ease with Gentle Paced Breathing.',
-    Stressed: "Long day? Let's slow your pulse with 4-7-8 calm.",
-    Tired: 'Sleepy paws! Try Gentle Paced Breathing for a soft lift.',
-    Focused: 'Sharp mind! Box Breathing keeps your clarity locked in.',
-    Anxious: 'Safe here. Try Extended Exhale at your own pace.',
-  };
 
   const filteredTechniques = useMemo(() => {
     if (catalogFilter === 'all') return techniques;
@@ -210,18 +231,21 @@ export function HomeView({
       </View>
 
       <View style={styles.mochiRow}>
-        <View style={[styles.mochiAvatar, { backgroundColor: theme.surface }]}>
-          <Svg width={58} height={58} viewBox="0 0 80 80" accessibilityLabel="Mochi">
-            <Path d="M18 31L15 13l16 12M62 31l3-18-16 12" fill="#FFF5F0" />
-            <Ellipse cx="40" cy="43" rx="28" ry="24" fill="#FFF5F0" />
-            <Ellipse cx="40" cy="52" rx="16" ry="10" fill="#FFE4DC" />
-            <Path d="M28 40q5 5 10 0M42 40q5 5 10 0" fill="none" stroke="#271816" strokeWidth="2" strokeLinecap="round" />
-            <Ellipse cx="40" cy="46" rx="3" ry="2" fill="#D9382E" />
-          </Svg>
+        <MochiCompanion
+          mood={selectedMood}
+          sparks={sparks}
+          size={64}
+          backgroundColor={theme.surface}
+        />
+        <View style={styles.mochiTextCol}>
+          <Text style={[styles.mochiNote, { color: theme.textSecondary }]}>
+            Mochi says: &quot;{mochiWhisper}&quot;
+          </Text>
+          <Text style={[styles.mochiSparks, { color: theme.textMuted }]}>
+            {sparks} Calm Sparks
+            {latestSanctuaryItem ? ` · ${latestSanctuaryItem.label}` : ''}
+          </Text>
         </View>
-        <Text style={[styles.mochiNote, { color: theme.textSecondary }]}>
-          Mochi says: &quot;{mochiNotes[selectedMood]}&quot;
-        </Text>
       </View>
 
       {featuredTechnique ? (
@@ -231,6 +255,9 @@ export function HomeView({
         }]}>
           <View style={styles.featuredHeader}>
             <View style={styles.featuredCopy}>
+              <Text style={[styles.ritualEyebrow, { color: theme.accent }]}>
+                {ritualLabel.toUpperCase()}
+              </Text>
               <Text style={[styles.featuredTitle, { color: theme.text }]}>
                 {featuredTechnique.name}
               </Text>
@@ -261,17 +288,56 @@ export function HomeView({
                 {guidedCycles} guided cycles with Mochi
               </Text>
             </View>
-            <View style={styles.cadenceArc} />
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Daily practice progress"
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(dailyGoalRatio * 100),
+              }}
+              style={styles.cadenceArc}
+            >
+              <View
+                style={[
+                  styles.cadenceArcTrack,
+                  {
+                    borderTopColor:
+                      dailyGoalRatio > 0 ? theme.accent : theme.surfaceMuted,
+                    borderRightColor:
+                      dailyGoalRatio >= 0.25
+                        ? theme.accent
+                        : theme.surfaceMuted,
+                    borderBottomColor:
+                      dailyGoalRatio >= 0.5
+                        ? theme.accent
+                        : theme.surfaceMuted,
+                    borderLeftColor:
+                      dailyGoalRatio >= 0.75
+                        ? theme.accent
+                        : theme.surfaceMuted,
+                  },
+                ]}
+              >
+                <Text style={[styles.cadenceArcValue, { color: theme.text }]}> 
+                  {Math.floor(summary.todayCompletedSeconds / 60)} / {dailyGoalMinutes}
+                </Text>
+                <Text style={[styles.cadenceArcUnit, { color: theme.textSecondary }]}> 
+                  min
+                </Text>
+              </View>
+            </View>
           </View>
 
           <View style={styles.featuredActions}>
             <PrimaryButton
               label="Begin session"
               style={styles.beginButton}
-              onPress={() => onStartSession(
-                featuredTechnique.slug,
-                featuredMinutes
-              )}
+              onPress={() =>
+                onStartSession(featuredTechnique.slug, featuredMinutes, {
+                  moodBefore: selectedMood,
+                })
+              }
             />
             <Pressable
               accessibilityRole="button"
@@ -287,6 +353,114 @@ export function HomeView({
               </Text>
             </Pressable>
           </View>
+
+          {dailyGoalMinutes > 0 ? (
+            <View style={styles.dailyGoalBlock}>
+              <View style={styles.dailyGoalMeta}>
+                <Text style={[styles.dailyGoalLabel, { color: theme.textSecondary }]}>
+                  {dailyGoalMet
+                    ? 'Daily goal met'
+                    : `${Math.floor(summary.todayCompletedSeconds / 60)} / ${dailyGoalMinutes} min today`}
+                </Text>
+                <Text style={[styles.dailyGoalLabel, { color: theme.textMuted }]}>
+                  {summary.weeklyActiveDays}/7 days this week
+                  {summary.restDayTokens > 0
+                    ? ` · ${summary.restDayTokens} rest shield`
+                    : ''}
+                </Text>
+              </View>
+              <View
+                style={[styles.dailyGoalTrack, { backgroundColor: theme.surfaceMuted }]}
+              >
+                <View
+                  style={[
+                    styles.dailyGoalFill,
+                    {
+                      width: `${Math.round(dailyGoalRatio * 100)}%`,
+                      backgroundColor: theme.accent,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Quick 60s Calm reset"
+        onPress={() =>
+          onStartSession('extended-exhale', 1, {
+            moodBefore: selectedMood,
+            quickStart: true,
+          })
+        }
+        style={[
+          styles.quickCalmCard,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          },
+        ]}
+      >
+        <View style={[styles.quickCalmIcon, { backgroundColor: theme.accentSoft }]}>
+          <SymbolView
+            name={{ ios: 'bolt.heart', android: 'spa', web: 'spa' }}
+            tintColor={theme.accent}
+            size={18}
+          />
+        </View>
+        <View style={styles.catalogCopy}>
+          <Text style={[styles.quickCalmTitle, { color: theme.text }]}>
+            Need calm right now?
+          </Text>
+          <Text style={[styles.catalogItemMeta, { color: theme.textSecondary }]}>
+            1-tap · 60s Extended Exhale · starts immediately
+          </Text>
+        </View>
+        <SymbolView
+          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          tintColor={theme.textSecondary}
+          size={18}
+        />
+      </Pressable>
+
+      {favoriteTechniques.length > 0 ? (
+        <View style={styles.favoritesSection}>
+          <Text style={[styles.catalogTitle, { color: theme.text }]}>
+            Quick repeat
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.filters}>
+              {favoriteTechniques.map((fav) => (
+                <Pressable
+                  key={fav.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Quick start ${fav.name}`}
+                  onPress={() =>
+                    onStartSession(fav.slug, fav.estimatedMinutes[0] ?? 3, {
+                      moodBefore: selectedMood,
+                    })
+                  }
+                  style={[
+                    styles.favChip,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.favChipTitle, { color: theme.text }]}>
+                    {fav.name}
+                  </Text>
+                  <Text style={[styles.favChipMeta, { color: theme.accent }]}>
+                    {fav.estimatedMinutes[0] ?? 3} min · Start
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
         </View>
       ) : null}
 
@@ -469,9 +643,34 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 30,
   },
-  mochiNote: {
+  mochiTextCol: {
     flex: 1,
+    gap: 2,
+  },
+  mochiNote: {
     ...AppTypography.body,
+  },
+  mochiSparks: {
+    ...AppTypography.caption,
+    fontSize: 12,
+  },
+  favoritesSection: {
+    gap: AppSpacing.sm,
+  },
+  favChip: {
+    borderRadius: AppRadii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: AppSpacing.md,
+    paddingVertical: AppSpacing.sm,
+    gap: 2,
+    minWidth: 150,
+  },
+  favChipTitle: {
+    ...AppTypography.label,
+  },
+  favChipMeta: {
+    ...AppTypography.caption,
+    fontSize: 12,
   },
   featuredCard: {
     borderRadius: AppRadii.xl,
@@ -488,6 +687,11 @@ const styles = StyleSheet.create({
   featuredCopy: {
     flex: 1,
     gap: 4,
+  },
+  ritualEyebrow: {
+    ...AppTypography.label,
+    fontSize: 11,
+    letterSpacing: 1.1,
   },
   featuredTitle: {
     ...AppTypography.title,
@@ -506,7 +710,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   featuredMetric: {
-    minHeight: 68,
+    minHeight: 112,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -519,11 +723,27 @@ const styles = StyleSheet.create({
   },
   cadenceArc: {
     width: 112,
-    height: 64,
-    borderTopWidth: 6,
-    borderRightWidth: 6,
-    borderColor: '#38323A',
-    borderTopRightRadius: 56,
+    height: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cadenceArcTrack: {
+    width: 112,
+    height: 112,
+    borderWidth: 8,
+    borderRadius: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cadenceArcValue: {
+    ...AppTypography.subtitle,
+    fontSize: 18,
+    lineHeight: 22,
+    fontVariant: ['tabular-nums'],
+  },
+  cadenceArcUnit: {
+    ...AppTypography.caption,
+    fontSize: 11,
   },
   featuredActions: {
     flexDirection: 'row',
@@ -542,6 +762,51 @@ const styles = StyleSheet.create({
   },
   streakText: {
     ...AppTypography.label,
+  },
+  dailyGoalBlock: {
+    gap: 6,
+  },
+  dailyGoalMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: AppSpacing.sm,
+  },
+  dailyGoalLabel: {
+    ...AppTypography.caption,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  dailyGoalTrack: {
+    height: 6,
+    width: '100%',
+    borderRadius: AppRadii.pill,
+    overflow: 'hidden',
+  },
+  dailyGoalFill: {
+    height: '100%',
+    borderRadius: AppRadii.pill,
+  },
+  quickCalmCard: {
+    minHeight: 64,
+    borderRadius: AppRadii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: AppSpacing.md,
+    paddingVertical: AppSpacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: AppSpacing.md,
+  },
+  quickCalmIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: AppRadii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickCalmTitle: {
+    ...AppTypography.subtitle,
+    fontSize: 15,
   },
   catalogSection: {
     gap: AppSpacing.md,

@@ -9,8 +9,8 @@ describe('techniqueCatalogService', () => {
     expect(techniqueCatalogService.getLoadError()).toBeNull();
 
     const all = techniqueCatalogService.getAllTechniques();
-    expect(all).toHaveLength(4);
-    expect(all.map((t) => t.sortOrder)).toEqual([1, 2, 3, 4]);
+    expect(all).toHaveLength(10);
+    expect(all.map((t) => t.sortOrder)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('finds techniques by slug and id', () => {
@@ -35,10 +35,15 @@ describe('techniqueCatalogService', () => {
       'gentle-paced-breathing',
       'extended-exhale',
       'four-seven-eight',
+      'physiological-sigh',
     ]);
 
     const focus = techniqueCatalogService.getTechniquesByCategory('focus');
-    expect(focus.map((t) => t.slug)).toEqual(['box-breathing']);
+    expect(focus.map((t) => t.slug)).toEqual([
+      'box-breathing',
+      'morning-energy-breath',
+      'post-meeting-reset',
+    ]);
   });
 
   it('searches techniques case-insensitively across name, description, category, and tags', () => {
@@ -48,9 +53,16 @@ describe('techniqueCatalogService', () => {
 
     expect(
       techniqueCatalogService.searchTechniques('no-hold').map((t) => t.slug)
-    ).toEqual(['gentle-paced-breathing', 'extended-exhale']);
+    ).toEqual([
+      'gentle-paced-breathing',
+      'extended-exhale',
+      'physiological-sigh',
+      'coherent-breathing',
+      'sama-vritti',
+      'morning-energy-breath',
+    ]);
 
-    expect(techniqueCatalogService.searchTechniques('   ')).toHaveLength(4);
+    expect(techniqueCatalogService.searchTechniques('   ')).toHaveLength(10);
   });
 
   it('returns a recoverable error state when given invalid catalogue data in non-throwing mode', () => {

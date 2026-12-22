@@ -33,6 +33,10 @@ export interface SessionsRepository {
   getCompletedSessions: () => Promise<
     StorageReadResult<BreathingSessionRecord[]>
   >;
+  updateSession: (
+    id: string,
+    patch: Partial<Pick<BreathingSessionRecord, 'moodBefore' | 'moodAfter'>>
+  ) => Promise<StorageReadResult<BreathingSessionRecord | undefined>>;
   deleteSession: (id: string) => Promise<StorageWriteResult>;
   clearSessionHistory: () => Promise<StorageWriteResult>;
   getActiveCheckpoint: () => Promise<
@@ -135,6 +139,34 @@ export function createSessionsRepository(
     };
   };
 
+  const updateSession = async (
+    id: string,
+    patch: Partial<Pick<BreathingSessionRecord, 'moodBefore' | 'moodAfter'>>
+  ): Promise<StorageReadResult<BreathingSessionRecord | undefined>> => {
+    const current = await readAll();
+    if (!current.ok) {
+      return { ok: false, data: undefined, error: current.error };
+    }
+    let updated: BreathingSessionRecord | undefined;
+    const next = current.data.map((record) => {
+      if (record.id !== id) return record;
+      updated = { ...record, ...patch };
+      return updated;
+    });
+    if (!updated) {
+      return { ok: true, data: undefined };
+    }
+    const writeResult = await writeJsonStorageItem(
+      storage,
+      STORAGE_KEYS.SESSIONS,
+      next
+    );
+    if (!writeResult.ok) {
+      return { ok: false, data: undefined, error: writeResult.error };
+    }
+    return { ok: true, data: updated };
+  };
+
   const deleteSession = async (id: string): Promise<StorageWriteResult> => {
     const current = await readAll();
     if (!current.ok) {
@@ -166,6 +198,7 @@ export function createSessionsRepository(
     getSessions,
     getSessionById,
     getCompletedSessions,
+    updateSession,
     deleteSession,
     clearSessionHistory,
     getActiveCheckpoint,

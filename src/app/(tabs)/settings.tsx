@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -16,8 +17,18 @@ import { CalmCard } from '@/components/common/CalmCard';
 import { ScreenContainer } from '@/components/common/ScreenContainer';
 import { ErrorStateView } from '@/components/common/StateViews';
 import { ReminderSettingsCard } from '@/features/settings/ReminderSettingsCard';
+import {
+  AUDIO_MIX_MODES,
+  getRecommendedMixModeForSoundscape,
+} from '@/hooks/audioMix';
+import {
+  AMBIENT_SOUNDSCAPES,
+  getAmbientSoundscapeLabel,
+  useAmbientPreview,
+} from '@/hooks/use-ambient-soundscape';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { clearAllLocalData, exportLocalData } from '@/services/export.service';
+import type { AmbientSoundscapeId, AudioMixMode } from '@/storage/models';
 import { usePreferencesStore } from '@/stores/preferences.store';
 import {
   AppRadii,
@@ -40,6 +51,46 @@ export default function SettingsScreen() {
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const ambientSoundscape = preferences.ambientSoundscape ?? 'rain';
+  const audioMixMode: AudioMixMode =
+    preferences.audioMixMode ??
+    getRecommendedMixModeForSoundscape(ambientSoundscape);
+  const {
+    previewSoundscape,
+    togglePlayPause,
+    pausePreview,
+    isPlaying: isPreviewPlaying,
+    progress: previewProgress,
+    elapsedSeconds: previewElapsedSeconds,
+    durationSeconds: previewDurationSeconds,
+  } = useAmbientPreview();
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        pausePreview();
+      };
+    }, [pausePreview])
+  );
+
+  const handleSelectAmbientSoundscape = (id: AmbientSoundscapeId) => {
+    previewSoundscape(id);
+    if (id === 'drone') {
+      void updatePreferences({
+        ambientSoundscape: id,
+        audioMixMode: 'ambient-only',
+      });
+    } else if (id === 'none') {
+      void updatePreferences({ ambientSoundscape: id });
+    } else if (audioMixMode === 'cues-only') {
+      void updatePreferences({
+        ambientSoundscape: id,
+        audioMixMode: 'balanced',
+      });
+    } else {
+      void updatePreferences({ ambientSoundscape: id });
+    }
+  };
 
   const handleExport = async () => {
     setDataMessage(null);
@@ -138,6 +189,157 @@ export default function SettingsScreen() {
                 : theme.textSecondary
             }
           />
+        </View>
+      </CalmCard>
+
+      <CalmCard>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Default ambient sound
+        </Text>
+        <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+          Background soundscape played during guided breathing sessions.
+        </Text>
+        <View style={styles.wrapChipsRow}>
+          {AMBIENT_SOUNDSCAPES.map((item) => {
+            const selected = ambientSoundscape === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Default ambient sound: ${item.label}`}
+                accessibilityState={{ selected }}
+                onPress={() => handleSelectAmbientSoundscape(item.id)}
+                style={[
+                  styles.wrapChip,
+                  {
+                    backgroundColor: selected
+                      ? theme.accentSoft
+                      : theme.surfaceElevated,
+                    borderColor: selected ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipLabel,
+                    { color: selected ? theme.accent : theme.text },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {ambientSoundscape !== 'none' ? (
+          <View
+            style={[
+              styles.miniPlayer,
+              {
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                isPreviewPlaying
+                  ? `Pause ${getAmbientSoundscapeLabel(ambientSoundscape)} preview`
+                  : `Play ${getAmbientSoundscapeLabel(ambientSoundscape)} preview`
+              }
+              onPress={() => togglePlayPause(ambientSoundscape)}
+              style={[
+                styles.miniPlayButton,
+                { backgroundColor: theme.accent },
+              ]}
+            >
+              <SymbolView
+                name={
+                  isPreviewPlaying
+                    ? { ios: 'pause.fill', android: 'pause', web: 'pause' }
+                    : { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' }
+                }
+                tintColor={theme.accentText}
+                size={16}
+              />
+            </Pressable>
+            <View style={styles.miniPlayerBody}>
+              <View style={styles.miniPlayerMeta}>
+                <Text style={[styles.miniPlayerTitle, { color: theme.text }]}>
+                  {getAmbientSoundscapeLabel(ambientSoundscape)} preview
+                </Text>
+                <Text
+                  style={[
+                    styles.miniPlayerTime,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  0:{String(previewElapsedSeconds).padStart(2, '0')} / 0:
+                  {String(previewDurationSeconds).padStart(2, '0')}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.miniProgressTrack,
+                  { backgroundColor: theme.surfaceMuted },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.miniProgressFill,
+                    {
+                      width: `${Math.round(previewProgress * 100)}%`,
+                      backgroundColor: theme.accent,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </CalmCard>
+
+      <CalmCard>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Default audio blend
+        </Text>
+        <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+          {AUDIO_MIX_MODES.find((m) => m.id === audioMixMode)?.description}
+        </Text>
+        <View style={styles.wrapChipsRow}>
+          {AUDIO_MIX_MODES.map((mode) => {
+            const selected = audioMixMode === mode.id;
+            return (
+              <Pressable
+                key={mode.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Default audio blend: ${mode.label}`}
+                accessibilityState={{ selected }}
+                onPress={() =>
+                  void updatePreferences({ audioMixMode: mode.id })
+                }
+                style={[
+                  styles.wrapChip,
+                  {
+                    backgroundColor: selected
+                      ? theme.accentSoft
+                      : theme.surfaceElevated,
+                    borderColor: selected ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipLabel,
+                    { color: selected ? theme.accent : theme.text },
+                  ]}
+                >
+                  {mode.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </CalmCard>
 
@@ -331,6 +533,20 @@ const styles = StyleSheet.create({
     gap: AppSpacing.sm,
     marginTop: AppSpacing.xs,
   },
+  wrapChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: AppSpacing.sm,
+    marginTop: AppSpacing.xs,
+  },
+  wrapChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: AppRadii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: AppSpacing.md,
+  },
   chip: {
     flex: 1,
     minHeight: MIN_TOUCH_TARGET,
@@ -366,5 +582,49 @@ const styles = StyleSheet.create({
   versionText: {
     ...AppTypography.caption,
     textAlign: 'center',
+  },
+  miniPlayer: {
+    marginTop: AppSpacing.xs,
+    borderRadius: AppRadii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: AppSpacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: AppSpacing.sm,
+  },
+  miniPlayButton: {
+    width: 36,
+    height: 36,
+    borderRadius: AppRadii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniPlayerBody: {
+    flex: 1,
+    gap: 6,
+  },
+  miniPlayerMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  miniPlayerTitle: {
+    ...AppTypography.label,
+    fontSize: 13,
+  },
+  miniPlayerTime: {
+    ...AppTypography.caption,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  miniProgressTrack: {
+    height: 4,
+    width: '100%',
+    borderRadius: AppRadii.pill,
+    overflow: 'hidden',
+  },
+  miniProgressFill: {
+    height: '100%',
+    borderRadius: AppRadii.pill,
   },
 });

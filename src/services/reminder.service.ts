@@ -11,6 +11,37 @@ export const REMINDER_NOTIFICATION_TITLE = 'Keep Breathing';
 export const REMINDER_NOTIFICATION_BODY =
   'A gentle breathing break is ready whenever you are.';
 
+const MORNING_MESSAGES = [
+  'Good morning — 3 calm breaths with Mochi before the day begins.',
+  'Start steady today. Your morning breathing spot is ready.',
+  'One quiet minute of Gentle Paced Breathing sets the tone.',
+] as const;
+
+const EVENING_MESSAGES = [
+  'Mochi saved your calm spot — ready for a gentle unwind?',
+  'Long day? Slow your pulse with 3 minutes of 4-7-8 breathing.',
+  'Drop your shoulders and take a soft evening exhale.',
+  'A gentle breathing break is ready whenever you are.',
+] as const;
+
+export function getReminderCopyForSlot(
+  slot: 'morning' | 'evening',
+  weekday: number
+): { title: string; body: string; slug: string } {
+  if (slot === 'morning') {
+    return {
+      title: 'Morning Breathing · Keep Breathing',
+      body: MORNING_MESSAGES[weekday % MORNING_MESSAGES.length],
+      slug: 'gentle-paced-breathing',
+    };
+  }
+  return {
+    title: REMINDER_NOTIFICATION_TITLE,
+    body: EVENING_MESSAGES[weekday % EVENING_MESSAGES.length],
+    slug: 'four-seven-eight',
+  };
+}
+
 export interface NotificationsClient {
   getPermissionsAsync: () => Promise<{ status: string }>;
   requestPermissionsAsync: () => Promise<{ status: string }>;
@@ -55,21 +86,22 @@ function parseLocalTime(localTime: string): { hour: number; minute: number } {
   };
 }
 
-async function scheduleForSettings(
+async function scheduleSlot(
   client: NotificationsClient,
-  settings: ReminderSettings
+  weekdays: readonly number[],
+  localTime: string,
+  slot: 'morning' | 'evening'
 ): Promise<string | undefined> {
-  const { hour, minute } = parseLocalTime(settings.localTime);
-  const weekdays =
-    settings.weekdays.length > 0 ? settings.weekdays : [0, 1, 2, 3, 4, 5, 6];
-
+  const { hour, minute } = parseLocalTime(localTime);
   let firstId: string | undefined;
   for (const weekday of weekdays) {
+    const copy = getReminderCopyForSlot(slot, weekday);
     // Expo WeeklyTriggerInput uses 1 = Sunday .. 7 = Saturday
     const id = await client.scheduleNotificationAsync({
       content: {
-        title: REMINDER_NOTIFICATION_TITLE,
-        body: REMINDER_NOTIFICATION_BODY,
+        title: copy.title,
+        body: copy.body,
+        data: { slug: copy.slug, quickStart: '1' },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
@@ -83,6 +115,30 @@ async function scheduleForSettings(
     }
   }
   return firstId;
+}
+
+async function scheduleForSettings(
+  client: NotificationsClient,
+  settings: ReminderSettings
+): Promise<string | undefined> {
+  const weekdays =
+    settings.weekdays.length > 0 ? settings.weekdays : [0, 1, 2, 3, 4, 5, 6];
+
+  const primaryId = await scheduleSlot(
+    client,
+    weekdays,
+    settings.localTime,
+    'evening'
+  );
+  if (settings.morningEnabled) {
+    await scheduleSlot(
+      client,
+      weekdays,
+      settings.morningTime ?? '08:00',
+      'morning'
+    );
+  }
+  return primaryId;
 }
 
 export async function cancelAllAppReminders(
@@ -104,6 +160,9 @@ export async function updateAndApplyReminderSettings(
     enabled?: boolean;
     localTime?: string;
     weekdays?: number[];
+    morningEnabled?: boolean;
+    morningTime?: string;
+    skipIfPracticedToday?: boolean;
   },
   deps: ReminderServiceDeps = {}
 ): Promise<ReminderActionResult> {
@@ -124,6 +183,9 @@ export async function updateAndApplyReminderSettings(
       enabled: false,
       localTime: nextSettings.localTime,
       weekdays: nextSettings.weekdays,
+      morningEnabled: nextSettings.morningEnabled,
+      morningTime: nextSettings.morningTime,
+      skipIfPracticedToday: nextSettings.skipIfPracticedToday,
       notificationId: undefined,
     });
     return {
@@ -138,6 +200,9 @@ export async function updateAndApplyReminderSettings(
       enabled: false,
       localTime: nextSettings.localTime,
       weekdays: nextSettings.weekdays,
+      morningEnabled: nextSettings.morningEnabled,
+      morningTime: nextSettings.morningTime,
+      skipIfPracticedToday: nextSettings.skipIfPracticedToday,
       notificationId: undefined,
     });
     return {
@@ -178,6 +243,9 @@ export async function updateAndApplyReminderSettings(
       enabled: true,
       localTime: nextSettings.localTime,
       weekdays: nextSettings.weekdays,
+      morningEnabled: nextSettings.morningEnabled,
+      morningTime: nextSettings.morningTime,
+      skipIfPracticedToday: nextSettings.skipIfPracticedToday,
       notificationId,
     });
 

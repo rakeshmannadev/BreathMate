@@ -16,6 +16,10 @@ import {
   type PreferencesRepository,
 } from './repositories/preferences.repository';
 import {
+  createProgramsRepository,
+  type ProgramsRepository,
+} from './repositories/programs.repository';
+import {
   createRemindersRepository,
   type RemindersRepository,
 } from './repositories/reminders.repository';
@@ -31,6 +35,7 @@ export * from './models';
 export * from './repositories/favorites.repository';
 export * from './repositories/onboarding.repository';
 export * from './repositories/preferences.repository';
+export * from './repositories/programs.repository';
 export * from './repositories/reminders.repository';
 export * from './repositories/sessions.repository';
 export * from './storageKeys';
@@ -42,6 +47,7 @@ export interface AppStorageRepositories {
   onboarding: OnboardingRepository;
   sessions: SessionsRepository;
   reminders: RemindersRepository;
+  programs: ProgramsRepository;
 }
 
 export function createAppStorageRepositories(
@@ -54,6 +60,7 @@ export function createAppStorageRepositories(
     onboarding: createOnboardingRepository(storage, now),
     sessions: createSessionsRepository(storage),
     reminders: createRemindersRepository(storage, now),
+    programs: createProgramsRepository(storage),
   };
 }
 

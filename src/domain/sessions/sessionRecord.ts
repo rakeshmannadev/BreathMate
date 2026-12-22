@@ -3,6 +3,7 @@ import type { BreathingTechnique } from '@/domain/breathing/types';
 import type {
   ActiveSessionCheckpoint,
   BreathingSessionRecord,
+  MoodFeel,
   SessionStatus,
 } from '@/storage/models';
 
@@ -55,7 +56,9 @@ export function buildSessionRecord(
   technique: BreathingTechnique,
   status: SessionStatus,
   dayInfo: LocalDayInfo,
-  fallbackEndedAtIso: string
+  fallbackEndedAtIso: string,
+  moodBefore?: MoodFeel,
+  programContext?: { programId?: string; programDay?: number }
 ): BreathingSessionRecord {
   return {
     id: snapshot.sessionId,
@@ -71,6 +74,9 @@ export function buildSessionRecord(
     endedAt: snapshot.endedAtIso ?? fallbackEndedAtIso,
     timezoneAtStart: dayInfo.timezone,
     localDayKey: dayInfo.localDayKey,
+    ...(moodBefore ? { moodBefore } : {}),
+    ...(programContext?.programId ? { programId: programContext.programId } : {}),
+    ...(programContext?.programDay ? { programDay: programContext.programDay } : {}),
   };
 }
 
@@ -99,5 +105,8 @@ export function buildInterruptedRecordFromCheckpoint(
     endedAt: endedAtIso,
     timezoneAtStart: checkpoint.timezoneAtStart,
     localDayKey: checkpoint.localDayKey,
+    ...(checkpoint.moodBefore ? { moodBefore: checkpoint.moodBefore } : {}),
+    ...(checkpoint.programId ? { programId: checkpoint.programId } : {}),
+    ...(checkpoint.programDay ? { programDay: checkpoint.programDay } : {}),
   };
 }

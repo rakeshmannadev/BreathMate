@@ -3,11 +3,29 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-nat
 
 import { BreathingGuideVisual } from "@/components/breathing/BreathingGuideVisual";
 import { PrimaryButton, SecondaryButton } from "@/components/common/Buttons";
+import { MochiCompanion } from "@/components/companion/MochiCompanion";
 import { CalmCard } from "@/components/common/CalmCard";
+import { ConfettiCelebration } from "@/components/common/ConfettiCelebration";
 import { ErrorStateView } from "@/components/common/StateViews";
 import type { SessionSnapshot } from "@/domain/breathing/sessionEngine";
 import type { BreathingTechnique } from "@/domain/breathing/types";
+import { isMoodShiftPositive } from "@/domain/progress/streaks";
+import {
+  AUDIO_MIX_MODES,
+  getAudioMixLabel,
+  getNextAudioMixMode,
+} from "@/hooks/audioMix";
+import {
+  AMBIENT_SOUNDSCAPES,
+  getAmbientSoundscapeLabel,
+  getNextAmbientSoundscape,
+} from "@/hooks/use-ambient-soundscape";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import type {
+  AmbientSoundscapeId,
+  AudioMixMode,
+  MoodFeel,
+} from "@/storage/models";
 import {
   AppRadii,
   AppSpacing,
@@ -28,8 +46,15 @@ export interface GuidedSessionViewProps {
   snapshot: SessionSnapshot | null;
   hapticsEnabled: boolean;
   soundEnabled?: boolean;
+  ambientSoundscape?: AmbientSoundscapeId;
+  audioMixMode?: AudioMixMode;
   countdownSeconds?: number | null;
   persistenceError?: string | null;
+  moodBefore?: MoodFeel | null;
+  moodAfter?: MoodFeel | null;
+  onSelectMoodAfter?: (mood: MoodFeel) => void;
+  onSelectAmbientSoundscape?: (id: AmbientSoundscapeId) => void;
+  onSelectAudioMixMode?: (mode: AudioMixMode) => void;
   onBegin: () => void;
   onCancelCountdown?: () => void;
   onPause: () => void;
@@ -37,6 +62,7 @@ export interface GuidedSessionViewProps {
   onSkipHold: () => void;
   onEnd: () => void;
   onClose: () => void;
+  onViewRewards?: () => void;
   onToggleHaptics?: (enabled: boolean) => void;
   onToggleSound?: (enabled: boolean) => void;
   onChangeMinutes?: (minutes: number) => void;
@@ -45,14 +71,33 @@ export interface GuidedSessionViewProps {
 const MIN_SESSION_MINUTES = 1;
 const MAX_SESSION_MINUTES = 60;
 
+const COMPLETION_MOODS: readonly {
+  mood: MoodFeel;
+  iosIcon: string;
+  androidIcon: string;
+}[] = [
+  { mood: "Calm", iosIcon: "face.smiling", androidIcon: "sentiment_satisfied" },
+  { mood: "Focused", iosIcon: "target", androidIcon: "target" },
+  { mood: "Tired", iosIcon: "moon.zzz", androidIcon: "bedtime" },
+  { mood: "Stressed", iosIcon: "exclamationmark.circle", androidIcon: "sentiment_stressed" },
+  { mood: "Anxious", iosIcon: "bolt.heart", androidIcon: "pulse_alert" },
+];
+
 export function GuidedSessionView({
   technique,
   plannedMinutes,
   snapshot,
   hapticsEnabled,
   soundEnabled = true,
+  ambientSoundscape = "none",
+  audioMixMode = "balanced",
   countdownSeconds = null,
   persistenceError,
+  moodBefore = null,
+  moodAfter = null,
+  onSelectMoodAfter,
+  onSelectAmbientSoundscape,
+  onSelectAudioMixMode,
   onBegin,
   onCancelCountdown,
   onPause,
@@ -60,6 +105,7 @@ export function GuidedSessionView({
   onSkipHold,
   onEnd,
   onClose,
+  onViewRewards,
   onToggleHaptics,
   onToggleSound,
   onChangeMinutes,
@@ -282,6 +328,104 @@ export function GuidedSessionView({
                 }
               />
             </View>
+
+            {onSelectAmbientSoundscape ? (
+              <>
+                <View
+                  style={[styles.divider, { backgroundColor: theme.border }]}
+                />
+                <View style={styles.setupSection}>
+                  <Text style={[styles.switchLabel, { color: theme.text }]}>
+                    Ambient soundscape
+                  </Text>
+                  <View style={styles.durationPresetRow}>
+                    {AMBIENT_SOUNDSCAPES.map((item) => {
+                      const selected = ambientSoundscape === item.id;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ambient soundscape ${item.label}`}
+                          accessibilityState={{ selected }}
+                          onPress={() => onSelectAmbientSoundscape(item.id)}
+                          style={[
+                            styles.durationChip,
+                            {
+                              backgroundColor: selected
+                                ? theme.accentSoft
+                                : theme.surfaceMuted,
+                              borderColor: selected ? theme.accent : theme.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.durationChipLabel,
+                              { color: selected ? theme.accent : theme.text },
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {ambientSoundscape !== "none" && onSelectAudioMixMode ? (
+                    <View style={styles.setupSection}>
+                      <Text style={[styles.switchLabel, { color: theme.text }]}>
+                        Audio blend
+                      </Text>
+                      <View style={styles.durationPresetRow}>
+                        {AUDIO_MIX_MODES.map((mode) => {
+                          const selected = audioMixMode === mode.id;
+                          return (
+                            <Pressable
+                              key={mode.id}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Audio blend ${mode.label}`}
+                              accessibilityState={{ selected }}
+                              onPress={() => onSelectAudioMixMode(mode.id)}
+                              style={[
+                                styles.durationChip,
+                                {
+                                  backgroundColor: selected
+                                    ? theme.accentSoft
+                                    : theme.surfaceMuted,
+                                  borderColor: selected
+                                    ? theme.accent
+                                    : theme.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.durationChipLabel,
+                                  {
+                                    color: selected ? theme.accent : theme.text,
+                                  },
+                                ]}
+                              >
+                                {mode.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <Text
+                        style={[styles.cardBody, { color: theme.textSecondary }]}
+                      >
+                        {AUDIO_MIX_MODES.find((m) => m.id === audioMixMode)
+                          ?.description}
+                        {ambientSoundscape === "drone" &&
+                        audioMixMode !== "ambient-only"
+                          ? " Tip: Pure Ambient blends best with Warm Drone."
+                          : ""}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            ) : null}
           </CalmCard>
 
           <CalmCard>
@@ -326,50 +470,194 @@ export function GuidedSessionView({
     snapshot.status === "interrupted"
   ) {
     const isCompleted = snapshot.status === "completed";
+    const improved =
+      moodBefore && moodAfter ? isMoodShiftPositive(moodBefore, moodAfter) : false;
+
     return (
-      <View style={styles.root}>
-        <View style={styles.topBar}>
-          <Text style={[styles.eyebrow, { color: theme.accent }]}>
-            {isCompleted ? "SESSION COMPLETE" : "SESSION ENDED"}
-          </Text>
-          <Text style={[styles.title, { color: theme.text }]}>
+      <View style={styles.completionRoot}>
+        {isCompleted ? <ConfettiCelebration /> : null}
+        <View style={styles.completionTopBar}>
+          <Text style={[styles.completionRhythm, { color: theme.accent }]}>
             {technique.name}
+            {technique.cycle.phases.length > 0
+              ? ` · ${technique.cycle.phases.map((phase) => phase.durationSeconds).join("·")}`
+              : ""}
           </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            {isCompleted
-              ? "Thank you for taking a few quiet minutes for your practice."
-              : "Your session was stopped. You can return anytime."}
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close session summary"
+            onPress={onClose}
+            style={({ pressed }) => [
+              styles.completionClose,
+              { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+              pressed && styles.pressed,
+            ]}
+          >
+            <SymbolView
+              name={{ ios: "xmark", android: "close", web: "close" }}
+              tintColor={theme.textSecondary}
+              size={20}
+            />
+          </Pressable>
         </View>
 
-        <CalmCard elevated>
-          <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Time practised
+        <ScrollView
+          style={styles.preStartScroll}
+          contentContainerStyle={styles.completionScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.completionHero}>
+            <MochiCompanion
+              mood={moodAfter ?? moodBefore ?? "Calm"}
+              sparks={isCompleted ? 5 : 0}
+              size={128}
+              backgroundColor="transparent"
+            />
+            <Text style={[styles.completionTitle, { color: theme.text }]}>
+              {isCompleted ? "Session complete" : "Session ended"}
             </Text>
-            <Text style={[styles.summaryValue, { color: theme.text }]}>
-              {formatMmSs(snapshot.elapsedSeconds)}
+            <Text style={[styles.completionQuote, { color: theme.textSecondary }]}>
+              {isCompleted
+                ? "Mochi purrs: Nice steady cadence. A few calm minutes added to your practice."
+                : "Your session was stopped. You can return anytime."}
             </Text>
           </View>
-          <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Completed cycles
-            </Text>
-            <Text style={[styles.summaryValue, { color: theme.text }]}>
-              {snapshot.completedCycles}
-            </Text>
+
+          <CalmCard elevated style={styles.completionSummaryCard}>
+            <View style={styles.completionMetric}>
+              <Text style={[styles.completionMetricLabel, { color: theme.textSecondary }]}>
+                Time breathed
+              </Text>
+              <Text style={[styles.completionMetricValue, { color: theme.text }]}>
+                {formatMmSs(snapshot.elapsedSeconds)}
+              </Text>
+            </View>
+            <View
+              style={[styles.completionMetricDivider, { backgroundColor: theme.border }]}
+            />
+            <View style={styles.completionMetric}>
+              <Text style={[styles.completionMetricLabel, { color: theme.textSecondary }]}>
+                Completed cycles
+              </Text>
+              <Text style={[styles.completionMetricValue, { color: theme.text }]}>
+                {snapshot.completedCycles}
+              </Text>
+            </View>
+          </CalmCard>
+
+          {isCompleted && onSelectMoodAfter ? (
+            <CalmCard elevated style={styles.checkInCard}>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>
+                How do you feel now?
+              </Text>
+              <Text style={[styles.cardBody, { color: theme.textSecondary }]}>
+                {moodBefore
+                  ? `You started feeling ${moodBefore}. Tap below to track your shift.`
+                  : "Logging how you feel helps reveal which techniques calm you best."}
+              </Text>
+              <View style={styles.checkInMoodRow}>
+                {COMPLETION_MOODS.map(({ mood, iosIcon, androidIcon }) => {
+                  const selected = moodAfter === mood;
+                  return (
+                    <Pressable
+                      key={mood}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Feeling ${mood} now`}
+                      accessibilityState={{ selected }}
+                      onPress={() => onSelectMoodAfter(mood)}
+                      style={styles.checkInMoodItem}
+                    >
+                      <View
+                        style={[
+                          styles.checkInMoodCircle,
+                          {
+                            backgroundColor: selected
+                              ? theme.accent
+                              : theme.surfaceMuted,
+                            borderColor: selected ? theme.accent : theme.border,
+                          },
+                        ]}
+                      >
+                        <SymbolView
+                          name={{
+                            ios: iosIcon as never,
+                            android: androidIcon as never,
+                            web: androidIcon as never,
+                          }}
+                          tintColor={selected ? theme.accentText : theme.textSecondary}
+                          size={18}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.checkInMoodLabel,
+                          { color: selected ? theme.text : theme.textSecondary },
+                        ]}
+                      >
+                        {mood}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {moodAfter ? (
+                <View
+                  style={[
+                    styles.shiftBanner,
+                    {
+                      backgroundColor: improved
+                        ? theme.accentSoft
+                        : theme.surfaceMuted,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.shiftText,
+                      { color: improved ? theme.accent : theme.text },
+                    ]}
+                  >
+                    {moodBefore && moodBefore !== moodAfter
+                      ? `${moodBefore} → ${moodAfter} · ${
+                          improved
+                            ? "Nice shift — keep this rhythm handy."
+                            : "Logged for your insights."
+                        }`
+                      : `Logged: feeling ${moodAfter}.`}
+                  </Text>
+                </View>
+              ) : null}
+            </CalmCard>
+          ) : null}
+
+          {persistenceError ? (
+            <ErrorStateView message={persistenceError} />
+          ) : null}
+        </ScrollView>
+
+        {isCompleted ? (
+          <View style={styles.completionActions}>
+            <SecondaryButton
+              label="Back to home"
+              accessibilityLabel="Back to home"
+              onPress={onClose}
+              style={styles.completionActionButton}
+            />
+            <PrimaryButton
+              label="View rewards"
+              accessibilityLabel="View rewards"
+              onPress={onViewRewards ?? onClose}
+              style={styles.completionActionButton}
+            />
           </View>
-        </CalmCard>
-
-        {persistenceError ? (
-          <ErrorStateView message={persistenceError} />
-        ) : null}
-
-        <PrimaryButton
-          label="Done"
-          accessibilityLabel="Finish and return"
-          onPress={onClose}
-        />
+        ) : (
+          <PrimaryButton
+            label="Done"
+            accessibilityLabel="Finish and return"
+            onPress={onClose}
+          />
+        )}
       </View>
     );
   }
@@ -423,6 +711,50 @@ export function GuidedSessionView({
               {soundEnabled ? "Sound on" : "Muted"}
             </Text>
           </Pressable>
+          {onSelectAmbientSoundscape ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ambient soundscape: ${getAmbientSoundscapeLabel(ambientSoundscape)}. Tap to switch`}
+              onPress={() =>
+                onSelectAmbientSoundscape(
+                  getNextAmbientSoundscape(ambientSoundscape)
+                )
+              }
+              style={({ pressed }) => [
+                styles.mutePill,
+                ambientSoundscape !== "none" && styles.mutePillMuted,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.mutePillText,
+                  ambientSoundscape !== "none" && styles.mutePillTextMuted,
+                ]}
+              >
+                {ambientSoundscape === "none"
+                  ? "Ambient: Off"
+                  : `Ambient: ${getAmbientSoundscapeLabel(ambientSoundscape)}`}
+              </Text>
+            </Pressable>
+          ) : null}
+          {ambientSoundscape !== "none" && onSelectAudioMixMode ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Audio blend: ${getAudioMixLabel(audioMixMode)}. Tap to switch`}
+              onPress={() =>
+                onSelectAudioMixMode(getNextAudioMixMode(audioMixMode))
+              }
+              style={({ pressed }) => [
+                styles.mutePill,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.mutePillText}>
+                Mix: {getAudioMixLabel(audioMixMode, true)}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -514,6 +846,89 @@ const styles = StyleSheet.create({
     gap: AppSpacing.lg,
     paddingHorizontal: AppSpacing.lg,
     paddingVertical: AppSpacing.lg,
+  },
+  completionRoot: {
+    flex: 1,
+    gap: AppSpacing.sm,
+    paddingHorizontal: AppSpacing.lg,
+    paddingTop: AppSpacing.lg,
+    paddingBottom: AppSpacing.lg,
+  },
+  completionTopBar: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  completionRhythm: {
+    ...AppTypography.label,
+    flexShrink: 1,
+  },
+  completionClose: {
+    width: 44,
+    height: 44,
+    borderRadius: AppRadii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  completionScrollContent: {
+    gap: AppSpacing.lg,
+    alignItems: "stretch",
+    paddingBottom: AppSpacing.xs,
+  },
+  completionHero: {
+    alignItems: "center",
+    gap: AppSpacing.xs,
+  },
+  completionMark: {
+    width: 64,
+    height: 64,
+    borderRadius: AppRadii.pill,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  completionTitle: {
+    ...AppTypography.hero,
+    textAlign: "center",
+  },
+  completionSubtitle: {
+    ...AppTypography.body,
+    textAlign: "center",
+  },
+  completionQuote: {
+    ...AppTypography.body,
+    maxWidth: 320,
+    textAlign: "center",
+  },
+  completionActions: {
+    flexDirection: "row",
+    gap: AppSpacing.sm,
+  },
+  completionActionButton: {
+    flex: 1,
+  },
+  completionSummaryCard: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  completionMetric: {
+    flex: 1,
+    alignItems: "center",
+    gap: AppSpacing.xs,
+  },
+  completionMetricLabel: {
+    ...AppTypography.label,
+    textAlign: "center",
+  },
+  completionMetricValue: {
+    ...AppTypography.title,
+    fontVariant: ["tabular-nums"],
+  },
+  completionMetricDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginHorizontal: AppSpacing.sm,
   },
   topBar: {
     gap: AppSpacing.xs,
@@ -625,6 +1040,42 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     ...AppTypography.subtitle,
+  },
+  checkInCard: {
+    gap: AppSpacing.sm,
+  },
+  checkInMoodRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: AppSpacing.xs,
+    marginTop: AppSpacing.xs,
+  },
+  checkInMoodItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  checkInMoodCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: AppRadii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkInMoodLabel: {
+    ...AppTypography.label,
+    fontSize: 11,
+  },
+  shiftBanner: {
+    borderRadius: AppRadii.md,
+    paddingHorizontal: AppSpacing.md,
+    paddingVertical: AppSpacing.sm,
+    marginTop: AppSpacing.xs,
+  },
+  shiftText: {
+    ...AppTypography.label,
+    textAlign: "center",
   },
   activeCanvas: {
     flex: 1,

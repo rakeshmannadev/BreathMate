@@ -12,12 +12,14 @@ import { STORAGE_KEYS } from '../storageKeys';
 
 export function createDefaultPreferences(nowIso: string): AppPreferences {
   return {
-    soundEnabled: false,
+    soundEnabled: true,
     voiceGuidanceEnabled: false,
     hapticsEnabled: true,
     defaultDurationMinutes: 3,
     dailyGoalMinutes: 5,
     theme: 'system',
+    ambientSoundscape: 'rain',
+    audioMixMode: 'balanced',
     updatedAt: nowIso,
   };
 }

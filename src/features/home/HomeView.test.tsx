@@ -102,14 +102,26 @@ describe('HomeView', () => {
     await fireEvent.press(
       getByRole('button', { name: 'Begin session' })
     );
-    expect(onStartSession).toHaveBeenCalledWith('gentle-paced-breathing', 3);
+    expect(onStartSession).toHaveBeenCalledWith('gentle-paced-breathing', 3, {
+      moodBefore: 'Calm',
+    });
 
     await fireEvent.press(getByRole('button', { name: 'Focused' }));
     expect(getByText('Recommended for Focused')).toBeTruthy();
     await fireEvent.press(
       getByRole('button', { name: 'Begin session' })
     );
-    expect(onStartSession).toHaveBeenCalledWith('box-breathing', 3);
+    expect(onStartSession).toHaveBeenCalledWith('box-breathing', 3, {
+      moodBefore: 'Focused',
+    });
+
+    await fireEvent.press(
+      getByRole('button', { name: 'Quick 60s Calm reset' })
+    );
+    expect(onStartSession).toHaveBeenCalledWith('extended-exhale', 1, {
+      moodBefore: 'Focused',
+      quickStart: true,
+    });
 
     await fireEvent.press(
       getByRole('button', { name: 'Open progress' })

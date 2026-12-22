@@ -48,12 +48,14 @@ export default function HomeScreen() {
       userAge={userAge}
       initialMood={initialMood}
       catalogError={catalogError}
-      onStartSession={(slug, minutes) =>
+      onStartSession={(slug, minutes, options) =>
         router.push({
           pathname: '/session/[slug]',
           params: {
             slug,
             minutes: String(minutes),
+            ...(options?.moodBefore ? { moodBefore: options.moodBefore } : {}),
+            ...(options?.quickStart ? { quickStart: '1' } : {}),
           },
         })
       }

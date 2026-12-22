@@ -37,18 +37,20 @@ describe('storage repositories', () => {
     const prefs = await repos.preferences.get();
     expect(prefs.ok).toBe(true);
     expect(prefs.data.defaultDurationMinutes).toBe(3);
-    expect(prefs.data.soundEnabled).toBe(false);
+    expect(prefs.data.soundEnabled).toBe(true);
+    expect(prefs.data.ambientSoundscape).toBe('rain');
+    expect(prefs.data.audioMixMode).toBe('balanced');
 
     const updatedPrefs = await repos.preferences.update({
-      soundEnabled: true,
+      soundEnabled: false,
       defaultDurationMinutes: 5,
     });
     expect(updatedPrefs.ok).toBe(true);
-    expect(updatedPrefs.data.soundEnabled).toBe(true);
+    expect(updatedPrefs.data.soundEnabled).toBe(false);
     expect(updatedPrefs.data.defaultDurationMinutes).toBe(5);
 
     const reloadedPrefs = await repos.preferences.get();
-    expect(reloadedPrefs.data.soundEnabled).toBe(true);
+    expect(reloadedPrefs.data.soundEnabled).toBe(false);
   });
 
   it('manages favorites without duplicates and supports toggle', async () => {

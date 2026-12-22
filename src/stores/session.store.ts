@@ -17,10 +17,12 @@ import {
 } from '@/domain/sessions/sessionRecord';
 import {
   type BreathingSessionRecord,
+  type MoodFeel,
   type SessionsRepository,
   storageRepositories,
 } from '@/storage';
 import { useHistoryStore } from '@/stores/history.store';
+import { useProgramsStore } from '@/stores/programs.store';
 
 function generateSessionId(nowMs: number): string {
   const randomPart = Math.random().toString(36).slice(2, 10);
@@ -30,12 +32,16 @@ function generateSessionId(nowMs: number): string {
 export interface SessionStoreDependencies {
   sessionsRepo?: SessionsRepository;
   clock?: SessionClock;
+  moodBefore?: MoodFeel;
+  programId?: string;
+  programDay?: number;
 }
 
 export interface SessionStoreState {
   technique: BreathingTechnique | null;
   snapshot: SessionSnapshot | null;
   lastSavedRecord: BreathingSessionRecord | null;
+  moodBefore: MoodFeel | null;
   persistenceError: string | null;
   startSession: (
     technique: BreathingTechnique,
@@ -46,6 +52,7 @@ export interface SessionStoreState {
   resumeSession: () => void;
   skipHold: () => void;
   endSession: () => Promise<void>;
+  recordMoodAfter: (mood: MoodFeel) => Promise<void>;
   refreshTick: () => void;
   handleAppStateChange: (nextAppState: AppStateStatus) => void;
   closeSession: () => void;
@@ -54,6 +61,8 @@ export interface SessionStoreState {
 let activeEngine: SessionEngine | null = null;
 let activeTechnique: BreathingTechnique | null = null;
 let activeDayInfo: LocalDayInfo | null = null;
+let activeMoodBefore: MoodFeel | undefined;
+let activeProgramContext: { programId?: string; programDay?: number } | undefined;
 let activeRepo: SessionsRepository = storageRepositories.sessions;
 let activeClock: SessionClock = systemSessionClock;
 let unsubscribeEngine: (() => void) | null = null;
@@ -86,6 +95,8 @@ async function persistTerminalSnapshot(
   const repo = activeRepo;
   const clock = activeClock;
   const dayInfoSnapshot = activeDayInfo;
+  const moodBeforeSnapshot = activeMoodBefore;
+  const programSnapshot = activeProgramContext;
 
   const task = (async (): Promise<BreathingSessionRecord | null> => {
     const nowIso = new Date(clock.nowMs()).toISOString();
@@ -95,7 +106,9 @@ async function persistTerminalSnapshot(
       technique,
       snapshot.status as 'completed' | 'ended-early' | 'interrupted',
       dayInfo,
-      nowIso
+      nowIso,
+      moodBeforeSnapshot,
+      programSnapshot
     );
 
     const saveResult = await repo.addSession(record);
@@ -109,6 +122,15 @@ async function persistTerminalSnapshot(
     }
 
     useHistoryStore.getState().prependRecord(record);
+    if (
+      record.status === 'completed' &&
+      record.programId &&
+      record.programDay
+    ) {
+      void useProgramsStore
+        .getState()
+        .markDayCompleted(record.programId, record.programDay);
+    }
     useSessionStore.setState({
       lastSavedRecord: record,
       persistenceError: null,
@@ -143,6 +165,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   technique: null,
   snapshot: null,
   lastSavedRecord: null,
+  moodBefore: null,
   persistenceError: null,
 
   startSession: async (technique, minutes, deps = {}) => {
@@ -158,6 +181,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     activeRepo = deps.sessionsRepo ?? storageRepositories.sessions;
     activeClock = deps.clock ?? systemSessionClock;
     activeTechnique = technique;
+    activeMoodBefore = deps.moodBefore;
+    activeProgramContext =
+      deps.programId || deps.programDay
+        ? { programId: deps.programId, programDay: deps.programDay }
+        : undefined;
 
     const nowMs = activeClock.nowMs();
     const sessionId = generateSessionId(nowMs);
@@ -187,6 +215,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       technique,
       snapshot: initialSnapshot,
       lastSavedRecord: null,
+      moodBefore: deps.moodBefore ?? null,
       persistenceError: null,
     });
 
@@ -200,6 +229,9 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       startedAt: initialSnapshot.startedAtIso ?? new Date(nowMs).toISOString(),
       timezoneAtStart: dayInfo.timezone,
       localDayKey: dayInfo.localDayKey,
+      ...(deps.moodBefore ? { moodBefore: deps.moodBefore } : {}),
+      ...(deps.programId ? { programId: deps.programId } : {}),
+      ...(deps.programDay ? { programDay: deps.programDay } : {}),
     });
   },
 
@@ -222,6 +254,29 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     if (!activeEngine) return;
     const next = activeEngine.end();
     await persistTerminalSnapshot(next);
+  },
+
+  recordMoodAfter: async (mood: MoodFeel) => {
+    const state = useSessionStore.getState();
+    let targetRecord = state.lastSavedRecord;
+    if (!targetRecord && state.snapshot) {
+      targetRecord = await persistTerminalSnapshot(state.snapshot);
+    }
+    if (!targetRecord) return;
+
+    const repo = activeRepo;
+    const updatedRes = await repo.updateSession(targetRecord.id, {
+      moodAfter: mood,
+    });
+    if (updatedRes.ok && updatedRes.data) {
+      useHistoryStore.getState().updateRecord(updatedRes.data);
+      set({ lastSavedRecord: updatedRes.data, persistenceError: null });
+    } else if (!updatedRes.ok) {
+      set({
+        persistenceError:
+          updatedRes.error ?? 'Failed to save your post-session mood.',
+      });
+    }
   },
 
   refreshTick: () => {
@@ -254,10 +309,13 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     }
     activeTechnique = null;
     activeDayInfo = null;
+    activeMoodBefore = undefined;
+    activeProgramContext = undefined;
     set({
       technique: null,
       snapshot: null,
       lastSavedRecord: null,
+      moodBefore: null,
       persistenceError: null,
     });
   },

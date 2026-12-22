@@ -247,10 +247,10 @@ describe('GuidedSessionView', () => {
       />
     );
 
-    expect(getByText('SESSION COMPLETE')).toBeTruthy();
+    expect(getByText('Session complete')).toBeTruthy();
     expect(getByText('03:10')).toBeTruthy();
     expect(getByText('10')).toBeTruthy();
-    await fireEvent.press(getByRole('button', { name: 'Finish and return' }));
+    await fireEvent.press(getByRole('button', { name: 'Back to home' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -326,5 +326,59 @@ describe('GuidedSessionView', () => {
     await fireEvent.press(getByRole('button', { name: 'Unmute sound' }));
     expect(onToggleSound).toHaveBeenCalledWith(true);
     spy.mockRestore();
+  });
+
+  it('captures post-session mood check-in and shows mood shift feedback', async () => {
+    const onSelectMoodAfter = jest.fn();
+    const { getByRole, getByTestId, getByText, rerender } = await render(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={makeSnapshot({
+          status: 'completed',
+          elapsedSeconds: 180,
+          completedCycles: 9,
+        })}
+        hapticsEnabled={false}
+        moodBefore="Stressed"
+        moodAfter={null}
+        onSelectMoodAfter={onSelectMoodAfter}
+        onBegin={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByTestId('session-complete-confetti')).toBeTruthy();
+    expect(getByText('How do you feel now?')).toBeTruthy();
+    await fireEvent.press(getByRole('button', { name: 'Feeling Calm now' }));
+    expect(onSelectMoodAfter).toHaveBeenCalledWith('Calm');
+
+    await rerender(
+      <GuidedSessionView
+        technique={fourSevenEight}
+        plannedMinutes={3}
+        snapshot={makeSnapshot({
+          status: 'completed',
+          elapsedSeconds: 180,
+          completedCycles: 9,
+        })}
+        hapticsEnabled={false}
+        moodBefore="Stressed"
+        moodAfter="Calm"
+        onSelectMoodAfter={onSelectMoodAfter}
+        onBegin={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onSkipHold={jest.fn()}
+        onEnd={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByText(/Stressed → Calm/)).toBeTruthy();
   });
 });

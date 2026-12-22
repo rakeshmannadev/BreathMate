@@ -197,5 +197,286 @@
     "hasBreathHold": true,
     "isFeatured": false,
     "sortOrder": 4
+  },
+  {
+    "id": "technique-physiological-sigh-v1",
+    "slug": "physiological-sigh",
+    "version": 1,
+    "name": "Physiological Sigh",
+    "shortDescription": "A double inhale and long sighing exhale to settle stress fast.",
+    "description": "Take a comfortable breath in, add a gentle second sip of air at the top, and let out a long unforced exhale.",
+    "category": "relaxation",
+    "tags": ["stress-relief", "quick-reset", "no-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 2, 3],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale-primary",
+          "type": "inhale",
+          "durationSeconds": 2,
+          "instruction": "Breathe in gently through your nose",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "inhale-top-up",
+          "type": "inhale",
+          "durationSeconds": 1,
+          "instruction": "Take a soft second sip of air",
+          "shortInstruction": "Top up",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 6,
+          "instruction": "Sigh the breath out slowly through your mouth",
+          "shortInstruction": "Long exhale",
+          "channel": "mouth",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Keep the second inhale light and effortless; never force your lungs full.",
+      "Pause or return to normal breathing if you feel lightheaded."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": true,
+    "sortOrder": 5
+  },
+  {
+    "id": "technique-coherent-breathing-v1",
+    "slug": "coherent-breathing",
+    "version": 1,
+    "name": "Coherent Breathing",
+    "shortDescription": "A smooth 5.5-second cadence for steady heart-breath balance.",
+    "description": "Breathe in and out at a calm, unhurried pace around five and a half breaths per minute without any breath holds.",
+    "category": "relaxation",
+    "tags": ["hrv", "balance", "no-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [3, 5, 10],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 5.5,
+          "instruction": "Breathe in smoothly and evenly",
+          "shortInstruction": "Breathe in",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 5.5,
+          "instruction": "Breathe out smoothly and evenly",
+          "shortInstruction": "Breathe out",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Keep each breath gentle and quiet; avoid over-breathing.",
+      "Shorten the session or breathe normally if you feel strained."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": false,
+    "sortOrder": 6
+  },
+  {
+    "id": "technique-sama-vritti-v1",
+    "slug": "sama-vritti",
+    "version": 1,
+    "name": "Equal Breathing (Sama Vritti)",
+    "shortDescription": "Balanced 5-second inhales and exhales to steady your mind.",
+    "description": "Match the length of your inhale and exhale for a calm, grounded rhythm with no breath holds.",
+    "category": "beginner",
+    "tags": ["beginner", "balanced", "no-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 3, 5],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 5,
+          "instruction": "Inhale steadily for five seconds",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 5,
+          "instruction": "Exhale steadily for five seconds",
+          "shortInstruction": "Exhale",
+          "channel": "nose",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Let the breath flow smoothly without straining at the top or bottom.",
+      "Return to natural breathing whenever you need."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": false,
+    "sortOrder": 7
+  },
+  {
+    "id": "technique-morning-energy-v1",
+    "slug": "morning-energy-breath",
+    "version": 1,
+    "name": "Morning Energy Breath",
+    "shortDescription": "A crisp, uplifting rhythm to wake up gently.",
+    "description": "Pair a slightly fuller, bright inhale with a relaxed exhale to shake off morning grogginess.",
+    "category": "focus",
+    "tags": ["morning", "energy", "no-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 3, 5],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in briskly and comfortably",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 2,
+          "instruction": "Release the breath lightly",
+          "shortInstruction": "Exhale",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "Keep breaths comfortable; stop if you feel dizzy or tingly.",
+      "Best practised seated upright."
+    ],
+    "hasBreathHold": false,
+    "isFeatured": false,
+    "sortOrder": 8
+  },
+  {
+    "id": "technique-sleep-drift-v1",
+    "slug": "sleep-drift",
+    "version": 1,
+    "name": "Sleep Drift",
+    "shortDescription": "Slow, unhurried exhales designed to ease you toward rest.",
+    "description": "A gentle inhale, brief optional pause, and an extra-long exhale to help your body settle at bedtime.",
+    "category": "wind-down",
+    "tags": ["sleep", "evening", "breath-hold"],
+    "difficulty": "intermediate",
+    "estimatedMinutes": [3, 5, 10],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in softly through your nose",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "hold",
+          "type": "hold",
+          "durationSeconds": 2,
+          "instruction": "Rest gently; skip if uncomfortable",
+          "shortInstruction": "Optional pause",
+          "channel": "none",
+          "visualState": "hold",
+          "isSkippable": true
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 8,
+          "instruction": "Let the breath drift out slowly",
+          "shortInstruction": "Slow exhale",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "The brief pause is optional and can be skipped anytime.",
+      "Never force the long exhale; shorten it if you feel air-hungry."
+    ],
+    "hasBreathHold": true,
+    "isFeatured": false,
+    "sortOrder": 9
+  },
+  {
+    "id": "technique-post-meeting-reset-v1",
+    "slug": "post-meeting-reset",
+    "version": 1,
+    "name": "Post-Meeting Reset",
+    "shortDescription": "A quick 2-minute transition between tasks to clear mental noise.",
+    "description": "Clear context-switching fatigue with a steady inhale, brief optional pause, and grounded exhale.",
+    "category": "focus",
+    "tags": ["focus", "quick-reset", "breath-hold"],
+    "difficulty": "beginner",
+    "estimatedMinutes": [1, 2, 3],
+    "cycle": {
+      "repeatUntilSessionEnds": true,
+      "phases": [
+        {
+          "id": "inhale",
+          "type": "inhale",
+          "durationSeconds": 4,
+          "instruction": "Breathe in and sit tall",
+          "shortInstruction": "Inhale",
+          "channel": "nose",
+          "visualState": "expand"
+        },
+        {
+          "id": "hold",
+          "type": "hold",
+          "durationSeconds": 4,
+          "instruction": "Pause softly or skip",
+          "shortInstruction": "Optional pause",
+          "channel": "none",
+          "visualState": "hold",
+          "isSkippable": true
+        },
+        {
+          "id": "exhale",
+          "type": "exhale",
+          "durationSeconds": 6,
+          "instruction": "Exhale and drop your shoulders",
+          "shortInstruction": "Exhale",
+          "channel": "comfortable",
+          "visualState": "contract"
+        }
+      ]
+    },
+    "safetyNotes": [
+      "The pause is optional and skippable.",
+      "Stop and breathe naturally if you feel any discomfort."
+    ],
+    "hasBreathHold": true,
+    "isFeatured": false,
+    "sortOrder": 10
   }
 ]

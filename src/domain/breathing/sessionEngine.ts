@@ -161,12 +161,29 @@ export function createSession(
 
     const targetMs = targetDurationSeconds * 1000;
 
-    // Walk phase boundaries deterministically so delayed UI ticks never drift.
+    // Walk phase boundaries deterministically and stop at exact targetDurationSeconds.
     while (status === 'running') {
       const currentPhase = phases[phaseIndex];
       const phaseDurationMs = currentPhase.durationSeconds * 1000;
-      const phaseEndMs = phaseStartedAtMs + phaseDurationMs;
+      const remainingTargetMs = Math.max(0, targetMs - accumulatedBreathingMs);
 
+      if (remainingTargetMs <= phaseDurationMs) {
+        const targetEndMs = phaseStartedAtMs + remainingTargetMs;
+        if (nowMs < targetEndMs) {
+          break;
+        }
+        if (
+          remainingTargetMs === phaseDurationMs &&
+          phaseIndex === phases.length - 1
+        ) {
+          completedCycles += 1;
+        }
+        status = 'completed';
+        endedAtMs = targetEndMs;
+        break;
+      }
+
+      const phaseEndMs = phaseStartedAtMs + phaseDurationMs;
       if (nowMs < phaseEndMs) {
         break;
       }
@@ -177,11 +194,6 @@ export function createSession(
       const isLastPhaseInCycle = phaseIndex === phases.length - 1;
       if (isLastPhaseInCycle) {
         completedCycles += 1;
-        if (accumulatedBreathingMs >= targetMs) {
-          status = 'completed';
-          endedAtMs = phaseEndMs;
-          break;
-        }
         phaseIndex = 0;
       } else {
         phaseIndex += 1;
@@ -265,14 +277,15 @@ export function createSession(
     phaseStartedAtMs = nowMs;
 
     const isLastPhaseInCycle = phaseIndex === phases.length - 1;
-    if (isLastPhaseInCycle) {
-      completedCycles += 1;
-      if (accumulatedBreathingMs >= targetDurationSeconds * 1000) {
-        status = 'completed';
-        endedAtMs = nowMs;
-      } else {
-        phaseIndex = 0;
+    if (accumulatedBreathingMs >= targetDurationSeconds * 1000) {
+      if (isLastPhaseInCycle) {
+        completedCycles += 1;
       }
+      status = 'completed';
+      endedAtMs = nowMs;
+    } else if (isLastPhaseInCycle) {
+      completedCycles += 1;
+      phaseIndex = 0;
     } else {
       phaseIndex += 1;
     }

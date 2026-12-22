@@ -8,9 +8,15 @@ import {
   View,
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import Svg, { Ellipse, Path } from 'react-native-svg';
 
 import { EmptyStateView, ErrorStateView } from '@/components/common/StateViews';
+import { MochiCompanion } from '@/components/companion/MochiCompanion';
+import {
+  BREATHING_PROGRAMS,
+  type BreathingProgram,
+  type ProgramDay,
+  getNextProgramDay,
+} from '@/domain/programs/programs';
 import type {
   BreathingTechnique,
   TechniqueCategory,
@@ -20,6 +26,7 @@ import {
   type TechniqueCatalogService,
   techniqueCatalogService,
 } from '@/services/techniqueCatalog.service';
+import type { ProgramProgressMap } from '@/storage/models';
 import {
   AppRadii,
   AppSpacing,
@@ -54,6 +61,8 @@ const CATEGORY_LABELS: Record<BreathingTechnique['category'], string> = {
 export interface ExploreCatalogViewProps {
   catalog?: TechniqueCatalogService;
   favoriteIds: readonly string[];
+  programProgress?: ProgramProgressMap;
+  onStartProgramDay?: (program: BreathingProgram, day: ProgramDay) => void;
   onToggleFavorite: (techniqueId: string) => void;
   onSelectTechnique: (technique: BreathingTechnique) => void;
 }
@@ -61,6 +70,8 @@ export interface ExploreCatalogViewProps {
 export function ExploreCatalogView({
   catalog = techniqueCatalogService,
   favoriteIds,
+  programProgress = {},
+  onStartProgramDay,
   onToggleFavorite,
   onSelectTechnique,
 }: ExploreCatalogViewProps) {
@@ -174,15 +185,7 @@ export function ExploreCatalogView({
           { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        <View style={[styles.mochiAvatar, { backgroundColor: theme.surfaceMuted }]}>
-          <Svg width={54} height={54} viewBox="0 0 80 80" accessibilityLabel="Mochi">
-            <Path d="M18 31L15 13l16 12M62 31l3-18-16 12" fill="#FFF5F0" />
-            <Ellipse cx="40" cy="43" rx="28" ry="24" fill="#FFF5F0" />
-            <Ellipse cx="40" cy="52" rx="16" ry="10" fill="#FFE4DC" />
-            <Path d="M28 40q5 5 10 0M42 40q5 5 10 0" fill="none" stroke="#271816" strokeWidth="2" strokeLinecap="round" />
-            <Ellipse cx="40" cy="46" rx="3" ry="2" fill="#D9382E" />
-          </Svg>
-        </View>
+        <MochiCompanion mood="Calm" size={56} backgroundColor={theme.surfaceMuted} />
         <View style={styles.mochiCopy}>
           <Text style={[styles.mochiTitle, { color: theme.text }]}>
             Guided by Mochi
@@ -192,6 +195,58 @@ export function ExploreCatalogView({
           </Text>
         </View>
       </View>
+
+      {onStartProgramDay ? (
+        <View style={styles.programsSection}>
+          <Text style={[styles.programsTitle, { color: theme.text }]}>
+            Guided programs
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.programsRow}
+          >
+            {BREATHING_PROGRAMS.map((program) => {
+              const completedDays = programProgress[program.id] ?? [];
+              const nextDay = getNextProgramDay(program, completedDays);
+              const isComplete = nextDay === null;
+              const targetDay = nextDay ?? program.days[0];
+              return (
+                <Pressable
+                  key={program.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${program.title}, ${completedDays.length} of ${program.durationDays} days complete`}
+                  onPress={() => onStartProgramDay(program, targetDay)}
+                  style={[
+                    styles.programCard,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.programBadge, { color: theme.accent }]}>
+                    {isComplete
+                      ? 'Completed'
+                      : `${completedDays.length}/${program.durationDays} days`}
+                  </Text>
+                  <Text style={[styles.programTitle, { color: theme.text }]}>
+                    {program.title}
+                  </Text>
+                  <Text
+                    style={[styles.programSubtitle, { color: theme.textSecondary }]}
+                    numberOfLines={2}
+                  >
+                    {isComplete
+                      ? 'Repeat Day 1 anytime'
+                      : `Day ${targetDay.day}: ${targetDay.title}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
 
       <ScrollView
         horizontal
@@ -480,5 +535,33 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  programsSection: {
+    gap: AppSpacing.xs,
+  },
+  programsTitle: {
+    ...AppTypography.subtitle,
+  },
+  programsRow: {
+    gap: AppSpacing.sm,
+    paddingVertical: AppSpacing.xs,
+  },
+  programCard: {
+    width: 220,
+    borderRadius: AppRadii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: AppSpacing.md,
+    gap: 4,
+  },
+  programBadge: {
+    ...AppTypography.label,
+    fontSize: 12,
+  },
+  programTitle: {
+    ...AppTypography.subtitle,
+    fontSize: 15,
+  },
+  programSubtitle: {
+    ...AppTypography.caption,
   },
 });

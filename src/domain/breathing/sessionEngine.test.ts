@@ -68,13 +68,13 @@ describe('sessionEngine', () => {
     engine.dispose();
   });
 
-  it('transitions phases at exact boundaries and completes at cycle boundary after target duration', () => {
+  it('transitions phases at exact boundaries and completes at exact target duration', () => {
     const clock = createFakeClock();
     const engine = createSession(
       {
         sessionId: 's-2',
         technique: gentleTechnique,
-        targetDurationSeconds: 10, // 8s cycle -> cycle 1 ends at 8s (<10), cycle 2 ends at 16s (>=10)
+        targetDurationSeconds: 10, // 8s cycle -> cycle 1 ends at 8s, completes at exact 10s
       },
       clock
     );
@@ -93,18 +93,12 @@ describe('sessionEngine', () => {
     expect(snap.completedCycles).toBe(1);
     expect(snap.status).toBe('running');
 
-    // At 12s (mid-exhale of cycle 2), target 10s is reached, but must finish current cycle
-    clock.advanceSeconds(4);
-    snap = engine.tick();
-    expect(snap.status).toBe('running');
-    expect(snap.phaseType).toBe('exhale');
-
-    // At 16s (cycle 2 boundary), completes cleanly
-    clock.advanceSeconds(4);
+    // At 10s, completes at exact targetDurationSeconds
+    clock.advanceSeconds(2);
     snap = engine.tick();
     expect(snap.status).toBe('completed');
-    expect(snap.completedCycles).toBe(2);
-    expect(snap.elapsedSeconds).toBe(16);
+    expect(snap.completedCycles).toBe(1);
+    expect(snap.elapsedSeconds).toBe(10);
     engine.dispose();
   });
 
@@ -122,12 +116,12 @@ describe('sessionEngine', () => {
     engine.subscribe(listener);
     engine.start();
 
-    // Jump 20 seconds in one tick (exceeding 12s target during cycle 2, completes at 16s boundary)
+    // Jump 20 seconds in one tick -> completes at exact 12s target
     clock.advanceSeconds(20);
     const snap = engine.tick();
     expect(snap.status).toBe('completed');
-    expect(snap.completedCycles).toBe(2);
-    expect(snap.elapsedSeconds).toBe(16);
+    expect(snap.completedCycles).toBe(1);
+    expect(snap.elapsedSeconds).toBe(12);
 
     // Calling tick again does not re-complete or re-notify
     const callCountAfterComplete = listener.mock.calls.length;

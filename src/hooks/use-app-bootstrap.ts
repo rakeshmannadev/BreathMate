@@ -6,6 +6,7 @@ import { useFavoritesStore } from '@/stores/favorites.store';
 import { useHistoryStore } from '@/stores/history.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
 import { usePreferencesStore } from '@/stores/preferences.store';
+import { useProgramsStore } from '@/stores/programs.store';
 import { reconcileInterruptedSessionCheckpoint } from '@/stores/session.store';
 
 export type BootstrapStatus = 'loading' | 'ready' | 'error';
@@ -24,6 +25,7 @@ export function useAppBootstrap(): AppBootstrapState {
   const hydratePreferences = usePreferencesStore((s) => s.hydrate);
   const hydrateFavorites = useFavoritesStore((s) => s.hydrate);
   const hydrateOnboarding = useOnboardingStore((s) => s.hydrate);
+  const hydratePrograms = useProgramsStore((s) => s.hydrate);
 
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
@@ -51,6 +53,7 @@ export function useAppBootstrap(): AppBootstrapState {
         hydratePreferences(),
         hydrateFavorites(),
         hydrateOnboarding(),
+        hydratePrograms(),
         reconcileInterruptedSessionCheckpoint(),
       ]);
 
@@ -65,7 +68,7 @@ export function useAppBootstrap(): AppBootstrapState {
     return () => {
       cancelled = true;
     };
-  }, [attempt, hydratePreferences, hydrateFavorites, hydrateOnboarding]);
+  }, [attempt, hydratePreferences, hydrateFavorites, hydrateOnboarding, hydratePrograms]);
 
   return { status, error, retry };
 }

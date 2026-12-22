@@ -5,6 +5,8 @@ import { AccessibilityInfo } from "react-native";
 
 import type { SessionSnapshot } from "@/domain/breathing/sessionEngine";
 import type { BreathingPhaseType } from "@/domain/breathing/types";
+import { computeCueEnvelopeVolume } from "@/hooks/audioMix";
+import type { AudioMixMode } from "@/storage/models";
 import { usePreferencesStore } from "@/stores/preferences.store";
 
 const INHALE_SOUND = require("../../assets/sounds/inhale.mp3");
@@ -12,6 +14,7 @@ const HOLD_SOUND = require("../../assets/sounds/hold.mp3");
 const EXHALE_SOUND = require("../../assets/sounds/exhale.mp3");
 const COUNTDOWN_SOUND = require("../../assets/sounds/timer_countdown.mp3");
 const END_SOUND = require("../../assets/sounds/end.mp3");
+const SUCCESS_SOUND = require("../../assets/sounds/success.mp3");
 
 const MAX_PLAYBACK_RATE = 2.0;
 const FADE_OUT_MAX_SECONDS = 0.4;
@@ -169,6 +172,10 @@ function safePlayAligned(
   phaseRemainingSeconds: number,
   phaseDurationSeconds: number,
   isCancelled: () => boolean,
+  options: {
+    initialVolume: number;
+    shouldLoop: boolean;
+  },
 ): boolean {
   const duration =
     typeof player.duration === "number" && player.duration > 0
@@ -182,18 +189,13 @@ function safePlayAligned(
   const currentTime =
     typeof player.currentTime === "number" ? player.currentTime : 0;
   const needsSeek = targetTime > 0.05 || currentTime > 0.05;
-  const initialVolume = computePhaseVolume(
-    phaseRemainingSeconds,
-    phaseDurationSeconds,
-  );
   const rate = computeAlignedPlaybackRate(duration, phaseDurationSeconds);
 
   const startPlayback = () => {
     if (isCancelled()) return;
     try {
-      // Enable looping before play() so native players loop seamlessly for any phase duration.
-      safeSetLoop(player, true);
-      safeSetVolume(player, initialVolume);
+      safeSetLoop(player, options.shouldLoop);
+      safeSetVolume(player, options.initialVolume);
       player.play();
       if (duration > 0) {
         safeApplyPlaybackRate(player, rate);
@@ -212,11 +214,23 @@ function safePlayAligned(
   return duration > 0;
 }
 
-export function useSessionCues(snapshot: SessionSnapshot | null): void {
+export interface UseSessionCuesOptions {
+  mixMode?: AudioMixMode;
+  hasAmbient?: boolean;
+}
+
+export function useSessionCues(
+  snapshot: SessionSnapshot | null,
+  options: UseSessionCuesOptions = {},
+): void {
   const hapticsEnabled = usePreferencesStore(
     (s) => s.preferences.hapticsEnabled,
   );
   const soundEnabled = usePreferencesStore((s) => s.preferences.soundEnabled);
+  const mixMode: AudioMixMode = options.mixMode ?? "cues-only";
+  const hasAmbient = options.hasAmbient ?? false;
+  const isTransitionLeadInOnly = hasAmbient && mixMode === "balanced";
+  const cuesSilencedByMix = hasAmbient && mixMode === "ambient-only";
 
   const inhalePlayer = useAudioPlayer(INHALE_SOUND, {
     updateInterval: AUDIO_UPDATE_INTERVAL_MS,
@@ -309,7 +323,7 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
         );
       }
 
-      if (!soundEnabled) {
+      if (!soundEnabled || cuesSilencedByMix) {
         stopAllPlayers(true);
         return;
       }
@@ -330,6 +344,15 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
         }
       }
 
+      const initialVolume = computeCueEnvelopeVolume({
+        phaseElapsedSeconds: snapshot.phaseElapsedSeconds,
+        phaseRemainingSeconds: snapshot.phaseRemainingSeconds,
+        phaseDurationSeconds: snapshot.phaseDurationSeconds,
+        hasAmbient,
+        mixMode,
+      });
+      lastVolumeRef.current = initialVolume;
+
       const generation = ++playbackGenerationRef.current;
       configuredForPhaseRef.current = safePlayAligned(
         currentPlayer,
@@ -337,22 +360,38 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
         snapshot.phaseRemainingSeconds,
         snapshot.phaseDurationSeconds,
         () => playbackGenerationRef.current !== generation,
+        {
+          initialVolume,
+          shouldLoop: !isTransitionLeadInOnly,
+        },
       );
       activePlayerRef.current = currentPlayer;
       return;
     }
 
-    // Same phase continuing: handle sound toggle, resume from pause, or loop/fade-out.
-    if (!soundEnabled) {
+    // Same phase continuing: handle sound toggle, mix change, resume from pause, or envelope fade.
+    if (!soundEnabled || cuesSilencedByMix) {
       if (activePlayerRef.current) {
         stopAllPlayers(true);
       }
       return;
     }
 
+    const targetVolume = computeCueEnvelopeVolume({
+      phaseElapsedSeconds: snapshot.phaseElapsedSeconds,
+      phaseRemainingSeconds: snapshot.phaseRemainingSeconds,
+      phaseDurationSeconds: snapshot.phaseDurationSeconds,
+      hasAmbient,
+      mixMode,
+    });
+
     if (wasPausedRef.current) {
       wasPausedRef.current = false;
       loopRestartingRef.current = false;
+      if (isTransitionLeadInOnly && targetVolume <= 0) {
+        return;
+      }
+      lastVolumeRef.current = targetVolume;
       const generation = ++playbackGenerationRef.current;
       configuredForPhaseRef.current = safePlayAligned(
         currentPlayer,
@@ -360,8 +399,23 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
         snapshot.phaseRemainingSeconds,
         snapshot.phaseDurationSeconds,
         () => playbackGenerationRef.current !== generation,
+        {
+          initialVolume: targetVolume,
+          shouldLoop: !isTransitionLeadInOnly,
+        },
       );
       activePlayerRef.current = currentPlayer;
+      return;
+    }
+
+    // In balanced transition-only mode, pause cleanly once the soft lead-in finishes fading out.
+    if (isTransitionLeadInOnly && targetVolume <= 0.005) {
+      if (currentPlayer.playing || activePlayerRef.current === currentPlayer) {
+        safeSetVolume(currentPlayer, 0);
+        safePause(currentPlayer);
+        activePlayerRef.current = null;
+        lastVolumeRef.current = 0;
+      }
       return;
     }
 
@@ -370,7 +424,7 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
         ? currentPlayer.duration
         : 0;
     if (duration > 0 && !configuredForPhaseRef.current) {
-      safeSetLoop(currentPlayer, true);
+      safeSetLoop(currentPlayer, !isTransitionLeadInOnly);
       safeApplyPlaybackRate(
         currentPlayer,
         computeAlignedPlaybackRate(duration, snapshot.phaseDurationSeconds),
@@ -378,12 +432,13 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
       configuredForPhaseRef.current = true;
     }
 
-    // Software loop fallback: if native loop didn't wrap at EOF while phase is still active, restart cleanly.
+    // Software loop fallback only when looping across full phase.
     const currentTime =
       typeof currentPlayer.currentTime === "number"
         ? currentPlayer.currentTime
         : 0;
     if (
+      !isTransitionLeadInOnly &&
       duration > 0 &&
       snapshot.phaseRemainingSeconds > 0.2 &&
       !currentPlayer.playing &&
@@ -404,22 +459,22 @@ export function useSessionCues(snapshot: SessionSnapshot | null): void {
       });
     }
 
-    const targetVolume = computePhaseVolume(
-      snapshot.phaseRemainingSeconds,
-      snapshot.phaseDurationSeconds,
-    );
     if (
-      Math.abs(targetVolume - lastVolumeRef.current) > 0.02 ||
+      Math.abs(targetVolume - lastVolumeRef.current) > 0.015 ||
       (targetVolume === 0 && lastVolumeRef.current !== 0)
     ) {
       lastVolumeRef.current = targetVolume;
       safeSetVolume(currentPlayer, targetVolume);
     }
   }, [
+    cuesSilencedByMix,
     exhalePlayer,
     hapticsEnabled,
+    hasAmbient,
     holdPlayer,
     inhalePlayer,
+    isTransitionLeadInOnly,
+    mixMode,
     snapshot,
     soundEnabled,
     stopAllPlayers,
@@ -461,6 +516,9 @@ export function useSessionLifecycleSounds(
   const endPlayer = useAudioPlayer(END_SOUND, {
     updateInterval: AUDIO_UPDATE_INTERVAL_MS,
   });
+  const successPlayer = useAudioPlayer(SUCCESS_SOUND, {
+    updateInterval: AUDIO_UPDATE_INTERVAL_MS,
+  });
 
   const countdownPlayingRef = useRef(false);
   const countdownGenerationRef = useRef(0);
@@ -474,8 +532,9 @@ export function useSessionLifecycleSounds(
       endGenerationRef.current += 1;
       safePause(countdownPlayer);
       safePause(endPlayer);
+      safePause(successPlayer);
     };
-  }, [countdownPlayer, endPlayer]);
+  }, [countdownPlayer, endPlayer, successPlayer]);
 
   const isCountdownActive =
     countdownSeconds !== null &&
@@ -512,6 +571,11 @@ export function useSessionLifecycleSounds(
         safePause(endPlayer);
         void safeSeekTo(endPlayer, 0);
       }
+      if (successPlayer.playing) {
+        endGenerationRef.current += 1;
+        safePause(successPlayer);
+        void safeSeekTo(successPlayer, 0);
+      }
       return;
     }
 
@@ -527,10 +591,12 @@ export function useSessionLifecycleSounds(
     ) {
       wasActiveSessionRef.current = false;
       endedSessionIdRef.current = snapshot.sessionId;
-      if (soundEnabled) {
+      const isCompleted = snapshot.status === "completed";
+      if (isCompleted || soundEnabled) {
         const generation = ++endGenerationRef.current;
+        const player = isCompleted ? successPlayer : endPlayer;
         playOneShotFromStart(
-          endPlayer,
+          player,
           () => endGenerationRef.current !== generation,
         );
       }
@@ -541,5 +607,5 @@ export function useSessionLifecycleSounds(
       endGenerationRef.current += 1;
       safePause(endPlayer);
     }
-  }, [endPlayer, snapshot, soundEnabled]);
+  }, [endPlayer, snapshot, soundEnabled, successPlayer]);
 }

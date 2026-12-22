@@ -1,3 +1,4 @@
+import * as Notifications from 'expo-notifications';
 import {
   DarkTheme,
   Stack,
@@ -8,6 +9,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { ScreenContainer } from '@/components/common/ScreenContainer';
 import { ErrorStateView, LoadingStateView } from '@/components/common/StateViews';
@@ -43,6 +45,40 @@ export default function RootLayout() {
       router.replace('/(tabs)');
     }
   }, [bootstrap.status, onboardingCompleted, onboardingHydrated, router, segments]);
+
+  useEffect(() => {
+    if (
+      Platform.OS === 'web' ||
+      bootstrap.status !== 'ready' ||
+      !onboardingCompleted
+    ) {
+      return;
+    }
+
+    const sub = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const data = response.notification.request.content.data as
+          | { slug?: unknown; quickStart?: unknown }
+          | undefined;
+        const slug =
+          typeof data?.slug === 'string' && data.slug.length > 0
+            ? data.slug
+            : 'four-seven-eight';
+        router.push({
+          pathname: '/session/[slug]',
+          params: {
+            slug,
+            minutes: '3',
+            ...(data?.quickStart === '1' ? { quickStart: '1' } : {}),
+          },
+        });
+      }
+    );
+
+    return () => {
+      sub.remove();
+    };
+  }, [bootstrap.status, onboardingCompleted, router]);
 
   const navigationTheme = {
     ...DarkTheme,

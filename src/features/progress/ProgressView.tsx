@@ -8,7 +8,21 @@ import {
   ErrorStateView,
   LoadingStateView,
 } from '@/components/common/StateViews';
-import { calculateProgressSummary } from '@/domain/progress/streaks';
+import { MochiCompanion } from '@/components/companion/MochiCompanion';
+import {
+  calculateSparksFromSessions,
+  getNextSanctuaryItem,
+  getUnlockedSanctuaryItems,
+} from '@/domain/companion/companion';
+import {
+  evaluateMilestones,
+  evaluateWeeklyQuests,
+} from '@/domain/progress/milestones';
+import {
+  buildHeatmapDays,
+  calculateMoodInsights,
+  calculateProgressSummary,
+} from '@/domain/progress/streaks';
 import { getLocalDayInfo } from '@/domain/sessions/sessionRecord';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import type { BreathingSessionRecord } from '@/storage';
@@ -54,6 +68,34 @@ export function ProgressView({
 
   const summary = useMemo(
     () => calculateProgressSummary(sessions, resolvedTodayKey),
+    [resolvedTodayKey, sessions]
+  );
+  const heatmapDays = useMemo(
+    () => buildHeatmapDays(sessions, resolvedTodayKey, 30),
+    [resolvedTodayKey, sessions]
+  );
+  const moodInsights = useMemo(
+    () => calculateMoodInsights(sessions),
+    [sessions]
+  );
+  const sparks = useMemo(
+    () => calculateSparksFromSessions(sessions),
+    [sessions]
+  );
+  const unlockedSanctuary = useMemo(
+    () => getUnlockedSanctuaryItems(sparks),
+    [sparks]
+  );
+  const nextSanctuary = useMemo(
+    () => getNextSanctuaryItem(sparks),
+    [sparks]
+  );
+  const weeklyQuests = useMemo(
+    () => evaluateWeeklyQuests(sessions, resolvedTodayKey),
+    [resolvedTodayKey, sessions]
+  );
+  const milestones = useMemo(
+    () => evaluateMilestones(sessions, resolvedTodayKey),
     [resolvedTodayKey, sessions]
   );
 
@@ -124,10 +166,155 @@ export function ProgressView({
 
       <Text style={[styles.streakNote, { color: theme.textMuted }]}>
         A streak counts consecutive local calendar days with at least one
-        completed session (ending today or yesterday).
+        completed session. Every 7 practiced days earns a Rest Day Shield
+        (currently {summary.restDayTokens} ready
+        {summary.restDayUsed ? ', 1 protecting your streak' : ''}).
       </Text>
 
       <WeeklyPracticeChart days={summary.weeklyDays} />
+
+      <CalmCard style={styles.heatmapCard}>
+        <View style={styles.heatmapHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            Last 30 days
+          </Text>
+          <Text style={[styles.heatmapMeta, { color: theme.textSecondary }]}>
+            {heatmapDays.filter((d) => d.level > 0).length} active days
+          </Text>
+        </View>
+        <View style={styles.heatmapGrid}>
+          {heatmapDays.map((day) => {
+            const bgColor =
+              day.level === 0
+                ? theme.surfaceMuted
+                : day.level === 1
+                  ? theme.accentSoft
+                  : theme.accent;
+            const opacity = day.level === 2 ? 0.65 : 1;
+            return (
+              <View
+                key={day.dayKey}
+                accessible
+                accessibilityLabel={`${day.dayKey}: ${day.completedSessions} sessions`}
+                style={[
+                  styles.heatmapCell,
+                  { backgroundColor: bgColor, opacity },
+                ]}
+              />
+            );
+          })}
+        </View>
+      </CalmCard>
+
+      {moodInsights.totalCheckIns > 0 ? (
+        <CalmCard elevated style={styles.insightsCard}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            What works best for you
+          </Text>
+          <Text style={[styles.insightsBody, { color: theme.textSecondary }]}>
+            {moodInsights.improvedPercent}% of your{' '}
+            {moodInsights.totalCheckIns} mood check-ins ended calmer than they
+            started.
+          </Text>
+          {moodInsights.topTechnique ? (
+            <View
+              style={[
+                styles.topTechniquePill,
+                { backgroundColor: theme.accentSoft },
+              ]}
+            >
+              <Text style={[styles.topTechniqueText, { color: theme.accent }]}>
+                Top calmer: {moodInsights.topTechnique.techniqueName} (
+                {moodInsights.topTechnique.improvedPercent}% calmer)
+              </Text>
+            </View>
+          ) : null}
+        </CalmCard>
+      ) : null}
+
+      <CalmCard elevated style={styles.insightsCard}>
+        <View style={styles.sanctuaryHeader}>
+          <MochiCompanion
+            mood="Calm"
+            sparks={sparks}
+            size={52}
+            backgroundColor={theme.surfaceMuted}
+          />
+          <View style={styles.sanctuaryCopy}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Mochi’s Sanctuary · {sparks} Sparks
+            </Text>
+            <Text style={[styles.heatmapMeta, { color: theme.textSecondary }]}>
+              {nextSanctuary
+                ? `${nextSanctuary.requiredSparks - sparks} more sparks to unlock ${nextSanctuary.label}`
+                : 'All sanctuary accents unlocked'}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.badgesRow}>
+          {unlockedSanctuary.map((item) => (
+            <View
+              key={item.id}
+              style={[styles.badgePill, { backgroundColor: theme.accentSoft }]}
+            >
+              <Text style={[styles.topTechniqueText, { color: theme.accent }]}>
+                {item.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </CalmCard>
+
+      <CalmCard style={styles.insightsCard}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Weekly gentle quests
+        </Text>
+        {weeklyQuests.map((quest) => (
+          <View key={quest.id} style={styles.questRow}>
+            <Text style={[styles.questTitle, { color: theme.text }]}>
+              {quest.title}
+            </Text>
+            <Text
+              style={[
+                styles.questProgress,
+                { color: quest.completed ? theme.accent : theme.textSecondary },
+              ]}
+            >
+              {quest.completed ? 'Done' : `${quest.current}/${quest.target}`}
+            </Text>
+          </View>
+        ))}
+      </CalmCard>
+
+      <CalmCard style={styles.insightsCard}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Milestones
+        </Text>
+        <View style={styles.badgesRow}>
+          {milestones.map((badge) => (
+            <View
+              key={badge.id}
+              style={[
+                styles.badgePill,
+                {
+                  backgroundColor: badge.unlocked
+                    ? theme.accentSoft
+                    : theme.surfaceMuted,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.topTechniqueText,
+                  { color: badge.unlocked ? theme.accent : theme.textMuted },
+                ]}
+              >
+                {badge.title}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </CalmCard>
 
       <View style={styles.historySection}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>
@@ -169,6 +356,11 @@ export function ProgressView({
               {session.localDayKey} ·{' '}
               {formatPracticeDuration(session.actualDurationSeconds)} ·{' '}
               {session.completedCycles} cycles
+              {session.moodBefore && session.moodAfter
+                ? ` · ${session.moodBefore} → ${session.moodAfter}`
+                : session.moodAfter
+                  ? ` · Felt ${session.moodAfter}`
+                  : ''}
             </Text>
           </CalmCard>
         ))}
@@ -230,5 +422,75 @@ const styles = StyleSheet.create({
   },
   sessionMeta: {
     ...AppTypography.caption,
+  },
+  heatmapCard: {
+    gap: AppSpacing.sm,
+  },
+  heatmapHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  heatmapMeta: {
+    ...AppTypography.caption,
+  },
+  heatmapGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  heatmapCell: {
+    width: '8.5%',
+    aspectRatio: 1,
+    borderRadius: 6,
+  },
+  insightsCard: {
+    gap: AppSpacing.sm,
+  },
+  insightsBody: {
+    ...AppTypography.body,
+  },
+  topTechniquePill: {
+    borderRadius: AppRadii.md,
+    paddingHorizontal: AppSpacing.md,
+    paddingVertical: AppSpacing.xs,
+    alignSelf: 'flex-start',
+  },
+  topTechniqueText: {
+    ...AppTypography.label,
+    fontSize: 12,
+  },
+  sanctuaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: AppSpacing.md,
+  },
+  sanctuaryCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: AppSpacing.xs,
+  },
+  badgePill: {
+    borderRadius: AppRadii.pill,
+    paddingHorizontal: AppSpacing.sm,
+    paddingVertical: 5,
+  },
+  questRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  questTitle: {
+    ...AppTypography.body,
+    flex: 1,
+  },
+  questProgress: {
+    ...AppTypography.label,
+    fontVariant: ['tabular-nums'],
   },
 });

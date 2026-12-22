@@ -13,6 +13,7 @@ export interface HistoryStoreState {
   error: string | null;
   hydrate: (repo?: SessionsRepository) => Promise<void>;
   prependRecord: (record: BreathingSessionRecord) => void;
+  updateRecord: (record: BreathingSessionRecord) => void;
   deleteSession: (id: string, repo?: SessionsRepository) => Promise<boolean>;
   resetInMemory: () => void;
 }
@@ -43,6 +44,13 @@ export const useHistoryStore = create<HistoryStoreState>((set, get) => ({
     }
     const next = [record, ...existing].sort((a, b) =>
       b.startedAt.localeCompare(a.startedAt)
+    );
+    set({ sessions: next });
+  },
+
+  updateRecord: (record: BreathingSessionRecord) => {
+    const next = get().sessions.map((item) =>
+      item.id === record.id ? record : item
     );
     set({ sessions: next });
   },

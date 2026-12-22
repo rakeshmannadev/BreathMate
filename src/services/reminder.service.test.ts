@@ -127,4 +127,42 @@ describe('reminder.service', () => {
     });
     expect((await repos.reminders.get()).data.enabled).toBe(false);
   });
+
+  it('schedules morning and evening anchors with deep-link session data', async () => {
+    const storage = createInMemoryStorage();
+    const repos = createAppStorageRepositories(storage, fixedNow);
+    const notifications = createMockNotifications();
+
+    const result = await updateAndApplyReminderSettings(
+      {
+        enabled: true,
+        localTime: '20:00',
+        weekdays: [1],
+        morningEnabled: true,
+        morningTime: '08:00',
+      },
+      { notifications, remindersRepo: repos.reminders, platformOs: 'ios' }
+    );
+
+    expect(result.ok).toBe(true);
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+    expect(notifications.scheduleNotificationAsync).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        content: expect.objectContaining({
+          data: { slug: 'four-seven-eight', quickStart: '1' },
+        }),
+        trigger: expect.objectContaining({ hour: 20, minute: 0 }),
+      })
+    );
+    expect(notifications.scheduleNotificationAsync).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        content: expect.objectContaining({
+          data: { slug: 'gentle-paced-breathing', quickStart: '1' },
+        }),
+        trigger: expect.objectContaining({ hour: 8, minute: 0 }),
+      })
+    );
+  });
 });

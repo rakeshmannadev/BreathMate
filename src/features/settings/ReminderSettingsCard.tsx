@@ -17,6 +17,7 @@ import {
 } from '@/theme/tokens';
 
 const TIME_PRESETS = ['08:00', '12:30', '18:00', '20:00', '21:30'] as const;
+const MORNING_TIME_PRESETS = ['07:00', '08:00', '09:00'] as const;
 const WEEKDAYS: { day: number; label: string }[] = [
   { day: 0, label: 'Sun' },
   { day: 1, label: 'Mon' },
@@ -51,6 +52,9 @@ export function ReminderSettingsCard() {
     enabled?: boolean;
     localTime?: string;
     weekdays?: number[];
+    morningEnabled?: boolean;
+    morningTime?: string;
+    skipIfPracticedToday?: boolean;
   }) => {
     setStatusMessage(null);
     setPermissionDenied(false);
@@ -183,6 +187,87 @@ export function ReminderSettingsCard() {
           );
         })}
       </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={[styles.subLabel, { color: theme.text }]}>
+            Morning intention anchor
+          </Text>
+          <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+            Add a second gentle morning nudge to start the day calmly.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Toggle morning breathing reminder"
+          value={Boolean(settings.morningEnabled)}
+          onValueChange={(value) => void applyPatch({ morningEnabled: value })}
+          trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+          thumbColor={
+            settings.morningEnabled ? theme.accentText : theme.textSecondary
+          }
+        />
+      </View>
+
+      {settings.morningEnabled ? (
+        <View style={styles.chipsRow}>
+          {MORNING_TIME_PRESETS.map((time) => {
+            const selected = (settings.morningTime ?? '08:00') === time;
+            return (
+              <Pressable
+                key={time}
+                accessibilityRole="button"
+                accessibilityLabel={`Morning reminder time ${time}`}
+                accessibilityState={{ selected }}
+                onPress={() => void applyPatch({ morningTime: time })}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selected
+                      ? theme.accentSoft
+                      : theme.surfaceElevated,
+                    borderColor: selected ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipLabel,
+                    { color: selected ? theme.accent : theme.text },
+                  ]}
+                >
+                  {time}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={[styles.subLabel, { color: theme.text }]}>
+            Human-friendly nudges
+          </Text>
+          <Text style={[styles.sectionBody, { color: theme.textSecondary }]}>
+            Rotate Mochi’s messages and open your recommended session directly.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Toggle smart reminder behavior"
+          value={settings.skipIfPracticedToday ?? true}
+          onValueChange={(value) =>
+            void applyPatch({ skipIfPracticedToday: value })
+          }
+          trackColor={{ false: theme.surfaceMuted, true: theme.accent }}
+          thumbColor={
+            (settings.skipIfPracticedToday ?? true)
+              ? theme.accentText
+              : theme.textSecondary
+          }
+        />
+      </View>
     </CalmCard>
   );
 }
@@ -240,5 +325,9 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     ...AppTypography.caption,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: AppSpacing.xs,
   },
 });
