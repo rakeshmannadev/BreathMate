@@ -1,36 +1,43 @@
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import {
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    View,
+} from "react-native";
 
 import { BreathingGuideVisual } from "@/components/breathing/BreathingGuideVisual";
 import { PrimaryButton, SecondaryButton } from "@/components/common/Buttons";
-import { MochiCompanion } from "@/components/companion/MochiCompanion";
 import { CalmCard } from "@/components/common/CalmCard";
 import { ConfettiCelebration } from "@/components/common/ConfettiCelebration";
 import { ErrorStateView } from "@/components/common/StateViews";
+import { MochiCompanion } from "@/components/companion/MochiCompanion";
 import type { SessionSnapshot } from "@/domain/breathing/sessionEngine";
 import type { BreathingTechnique } from "@/domain/breathing/types";
 import { isMoodShiftPositive } from "@/domain/progress/streaks";
 import {
-  AUDIO_MIX_MODES,
-  getAudioMixLabel,
-  getNextAudioMixMode,
+    AUDIO_MIX_MODES,
+    getAudioMixLabel,
+    getNextAudioMixMode,
 } from "@/hooks/audioMix";
 import {
-  AMBIENT_SOUNDSCAPES,
-  getAmbientSoundscapeLabel,
-  getNextAmbientSoundscape,
+    AMBIENT_SOUNDSCAPES,
+    getAmbientSoundscapeLabel,
+    getNextAmbientSoundscape,
 } from "@/hooks/use-ambient-soundscape";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type {
-  AmbientSoundscapeId,
-  AudioMixMode,
-  MoodFeel,
+    AmbientSoundscapeId,
+    AudioMixMode,
+    MoodFeel,
 } from "@/storage/models";
 import {
-  AppRadii,
-  AppSpacing,
-  AppTypography,
-  MIN_TOUCH_TARGET,
+    AppRadii,
+    AppSpacing,
+    AppTypography,
+    MIN_TOUCH_TARGET,
 } from "@/theme/tokens";
 
 export function formatMmSs(totalSeconds: number): string {
@@ -79,7 +86,11 @@ const COMPLETION_MOODS: readonly {
   { mood: "Calm", iosIcon: "face.smiling", androidIcon: "sentiment_satisfied" },
   { mood: "Focused", iosIcon: "target", androidIcon: "target" },
   { mood: "Tired", iosIcon: "moon.zzz", androidIcon: "bedtime" },
-  { mood: "Stressed", iosIcon: "exclamationmark.circle", androidIcon: "sentiment_stressed" },
+  {
+    mood: "Stressed",
+    iosIcon: "exclamationmark.circle",
+    androidIcon: "sentiment_stressed",
+  },
   { mood: "Anxious", iosIcon: "bolt.heart", androidIcon: "pulse_alert" },
 ];
 
@@ -192,7 +203,7 @@ export function GuidedSessionView({
                     disabled={!canDecrease || !onChangeMinutes}
                     onPress={() =>
                       onChangeMinutes?.(
-                        Math.max(MIN_SESSION_MINUTES, plannedMinutes - 1)
+                        Math.max(MIN_SESSION_MINUTES, plannedMinutes - 1),
                       )
                     }
                     style={[
@@ -221,7 +232,7 @@ export function GuidedSessionView({
                     disabled={!canIncrease || !onChangeMinutes}
                     onPress={() =>
                       onChangeMinutes?.(
-                        Math.min(MAX_SESSION_MINUTES, plannedMinutes + 1)
+                        Math.min(MAX_SESSION_MINUTES, plannedMinutes + 1),
                       )
                     }
                     style={[
@@ -275,18 +286,14 @@ export function GuidedSessionView({
               </View>
             </View>
 
-            <View
-              style={[styles.divider, { backgroundColor: theme.border }]}
-            />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: theme.text }]}>
                   Sound cues
                 </Text>
-                <Text
-                  style={[styles.cardBody, { color: theme.textSecondary }]}
-                >
+                <Text style={[styles.cardBody, { color: theme.textSecondary }]}>
                   Soft chimes for inhale, hold, and exhale.
                 </Text>
               </View>
@@ -302,18 +309,14 @@ export function GuidedSessionView({
               />
             </View>
 
-            <View
-              style={[styles.divider, { backgroundColor: theme.border }]}
-            />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: theme.text }]}>
                   Haptic cues
                 </Text>
-                <Text
-                  style={[styles.cardBody, { color: theme.textSecondary }]}
-                >
+                <Text style={[styles.cardBody, { color: theme.textSecondary }]}>
                   Gentle vibration on phase transitions.
                 </Text>
               </View>
@@ -354,7 +357,9 @@ export function GuidedSessionView({
                               backgroundColor: selected
                                 ? theme.accentSoft
                                 : theme.surfaceMuted,
-                              borderColor: selected ? theme.accent : theme.border,
+                              borderColor: selected
+                                ? theme.accent
+                                : theme.border,
                             },
                           ]}
                         >
@@ -412,10 +417,15 @@ export function GuidedSessionView({
                         })}
                       </View>
                       <Text
-                        style={[styles.cardBody, { color: theme.textSecondary }]}
+                        style={[
+                          styles.cardBody,
+                          { color: theme.textSecondary },
+                        ]}
                       >
-                        {AUDIO_MIX_MODES.find((m) => m.id === audioMixMode)
-                          ?.description}
+                        {
+                          AUDIO_MIX_MODES.find((m) => m.id === audioMixMode)
+                            ?.description
+                        }
                         {ambientSoundscape === "drone" &&
                         audioMixMode !== "ambient-only"
                           ? " Tip: Pure Ambient blends best with Warm Drone."
@@ -471,7 +481,9 @@ export function GuidedSessionView({
   ) {
     const isCompleted = snapshot.status === "completed";
     const improved =
-      moodBefore && moodAfter ? isMoodShiftPositive(moodBefore, moodAfter) : false;
+      moodBefore && moodAfter
+        ? isMoodShiftPositive(moodBefore, moodAfter)
+        : false;
 
     return (
       <View style={styles.completionRoot}>
@@ -489,7 +501,10 @@ export function GuidedSessionView({
             onPress={onClose}
             style={({ pressed }) => [
               styles.completionClose,
-              { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+              {
+                backgroundColor: theme.surfaceMuted,
+                borderColor: theme.border,
+              },
               pressed && styles.pressed,
             ]}
           >
@@ -516,7 +531,9 @@ export function GuidedSessionView({
             <Text style={[styles.completionTitle, { color: theme.text }]}>
               {isCompleted ? "Session complete" : "Session ended"}
             </Text>
-            <Text style={[styles.completionQuote, { color: theme.textSecondary }]}>
+            <Text
+              style={[styles.completionQuote, { color: theme.textSecondary }]}
+            >
               {isCompleted
                 ? "Mochi purrs: Nice steady cadence. A few calm minutes added to your practice."
                 : "Your session was stopped. You can return anytime."}
@@ -525,21 +542,38 @@ export function GuidedSessionView({
 
           <CalmCard elevated style={styles.completionSummaryCard}>
             <View style={styles.completionMetric}>
-              <Text style={[styles.completionMetricLabel, { color: theme.textSecondary }]}>
+              <Text
+                style={[
+                  styles.completionMetricLabel,
+                  { color: theme.textSecondary },
+                ]}
+              >
                 Time breathed
               </Text>
-              <Text style={[styles.completionMetricValue, { color: theme.text }]}>
+              <Text
+                style={[styles.completionMetricValue, { color: theme.text }]}
+              >
                 {formatMmSs(snapshot.elapsedSeconds)}
               </Text>
             </View>
             <View
-              style={[styles.completionMetricDivider, { backgroundColor: theme.border }]}
+              style={[
+                styles.completionMetricDivider,
+                { backgroundColor: theme.border },
+              ]}
             />
             <View style={styles.completionMetric}>
-              <Text style={[styles.completionMetricLabel, { color: theme.textSecondary }]}>
+              <Text
+                style={[
+                  styles.completionMetricLabel,
+                  { color: theme.textSecondary },
+                ]}
+              >
                 Completed cycles
               </Text>
-              <Text style={[styles.completionMetricValue, { color: theme.text }]}>
+              <Text
+                style={[styles.completionMetricValue, { color: theme.text }]}
+              >
                 {snapshot.completedCycles}
               </Text>
             </View>
@@ -584,14 +618,18 @@ export function GuidedSessionView({
                             android: androidIcon as never,
                             web: androidIcon as never,
                           }}
-                          tintColor={selected ? theme.accentText : theme.textSecondary}
+                          tintColor={
+                            selected ? theme.accentText : theme.textSecondary
+                          }
                           size={18}
                         />
                       </View>
                       <Text
                         style={[
                           styles.checkInMoodLabel,
-                          { color: selected ? theme.text : theme.textSecondary },
+                          {
+                            color: selected ? theme.text : theme.textSecondary,
+                          },
                         ]}
                       >
                         {mood}
@@ -669,7 +707,6 @@ export function GuidedSessionView({
 
   return (
     <View style={styles.activeCanvas}>
-
       <View style={styles.activeHeader}>
         <Text style={styles.activeTitle}>{technique.name}</Text>
         <Text style={styles.rhythmSubtitle}>{rhythmSummary}</Text>
@@ -696,8 +733,16 @@ export function GuidedSessionView({
             <SymbolView
               name={
                 soundEnabled
-                  ? { ios: "speaker.wave.2.fill", android: "volume_up", web: "volume_up" }
-                  : { ios: "speaker.slash.fill", android: "volume_off", web: "volume_off" }
+                  ? {
+                      ios: "speaker.wave.2.fill",
+                      android: "volume_up",
+                      web: "volume_up",
+                    }
+                  : {
+                      ios: "speaker.slash.fill",
+                      android: "volume_off",
+                      web: "volume_off",
+                    }
               }
               tintColor={soundEnabled ? "#E3BEB9" : "#FFFFFF"}
               size={15}
@@ -717,7 +762,7 @@ export function GuidedSessionView({
               accessibilityLabel={`Ambient soundscape: ${getAmbientSoundscapeLabel(ambientSoundscape)}. Tap to switch`}
               onPress={() =>
                 onSelectAmbientSoundscape(
-                  getNextAmbientSoundscape(ambientSoundscape)
+                  getNextAmbientSoundscape(ambientSoundscape),
                 )
               }
               style={({ pressed }) => [

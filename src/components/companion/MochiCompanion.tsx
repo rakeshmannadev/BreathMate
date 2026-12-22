@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
+import { useEffect, useState } from "react";
+import {
+    AccessibilityInfo,
+    Animated,
+    Easing,
+    StyleSheet,
+    View,
+} from "react-native";
+import Svg, { Circle, Ellipse, Path } from "react-native-svg";
 
-import type { MoodFeel } from '@/storage/models';
+import type { MoodFeel } from "@/storage/models";
 
 export interface MochiCompanionProps {
   mood?: MoodFeel;
@@ -12,10 +18,10 @@ export interface MochiCompanionProps {
 }
 
 export function MochiCompanion({
-  mood = 'Calm',
+  mood = "Calm",
   sparks = 0,
   size = 64,
-  backgroundColor = '#271E24',
+  backgroundColor = "#271E24",
 }: MochiCompanionProps) {
   const [breatheScale] = useState(() => new Animated.Value(1));
 
@@ -24,7 +30,7 @@ export function MochiCompanion({
     let animation: Animated.CompositeAnimation | null = null;
 
     const reducedMotionCheck =
-      typeof AccessibilityInfo.isReduceMotionEnabled === 'function'
+      typeof AccessibilityInfo.isReduceMotionEnabled === "function"
         ? AccessibilityInfo.isReduceMotionEnabled()
         : false;
 
@@ -45,7 +51,7 @@ export function MochiCompanion({
               easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
             }),
-          ])
+          ]),
         );
         animation.start();
       })
@@ -107,7 +113,7 @@ export function MochiCompanion({
           <Ellipse cx="40" cy="43" rx="28" ry="24" fill="#FFF5F0" />
           <Ellipse cx="40" cy="52" rx="16" ry="10" fill="#FFE4DC" />
 
-          {mood === 'Calm' ? (
+          {mood === "Calm" ? (
             <Path
               d="M28 40q5 5 10 0M42 40q5 5 10 0"
               fill="none"
@@ -115,7 +121,7 @@ export function MochiCompanion({
               strokeWidth="2.2"
               strokeLinecap="round"
             />
-          ) : mood === 'Tired' ? (
+          ) : mood === "Tired" ? (
             <Path
               d="M28 41h10M42 41h10"
               fill="none"
@@ -123,7 +129,7 @@ export function MochiCompanion({
               strokeWidth="2.2"
               strokeLinecap="round"
             />
-          ) : mood === 'Focused' ? (
+          ) : mood === "Focused" ? (
             <>
               <Circle cx="33" cy="40" r="2.5" fill="#271816" />
               <Circle cx="47" cy="40" r="2.5" fill="#271816" />
@@ -147,8 +153,8 @@ export function MochiCompanion({
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
 });
